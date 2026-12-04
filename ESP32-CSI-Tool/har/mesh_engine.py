@@ -165,6 +165,10 @@ class MeshEngine:
         self.radar_local_t = float("-inf")      # last report printed by the radar node itself
         self.radar_energy: collections.deque = collections.deque()  # (t, energy per gate)
         self.radar_cal: dict | None = (profile or {}).get("radar")
+        # "radar_off": true in the profile ignores the radar entirely (Wi-Fi only),
+        # e.g. with the radar behind a door, where its empty-room echoes vary too
+        # little to calibrate (through-door null check: 93% false presence).
+        self.radar_off = bool((profile or {}).get("radar_off"))
         # rest / sleep labels for a zone of the room (sleep_rule.py); needs the
         # radar's empty-room baseline
         self.sleep = sleep_rule.SleepTracker(self.radar_cal["median"]) if self.radar_cal else None
@@ -236,7 +240,7 @@ class MeshEngine:
             horizon = now - max(MAX_SPAN_S, RATE_SPAN_S) - 1.0
             while link.frames and link.frames[0][0] < horizon:
                 link.frames.popleft()
-        elif line.startswith("MMWAVE,"):
+        elif line.startswith("MMWAVE,") and not self.radar_off:
             reading = mmwave.parse_line(line)
             if reading is not None:
                 # Relayed lines name the radar node; local ones come from the

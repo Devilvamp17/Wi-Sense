@@ -167,6 +167,14 @@ percentile over 6 s) against the empty room, not from the module's own present
 flag, which dropped a seated person for a full minute. Recalibrate after any
 board moves.
 
+**Through-door layout (2026-12-05).** Laptop + ESP-02 + radar outside a closed
+door, ESP-01/ESP-03 inside, ~4 m apart. Calibration:
+`har/rooms/mesh/throughdoor_wifi_profile.json` (`"radar_off": true`: the radar
+behind the door gave 93% false presence on an empty null check, so it is
+ignored). Held-out takes: empty → NO MOTION 100% (left link over threshold 0%),
+one person walking inside → MOVING 99% (left link 77%). Wi-Fi sees motion
+through the door, not still people or a count.
+
 ### 4. Tests
 
 ```bash
