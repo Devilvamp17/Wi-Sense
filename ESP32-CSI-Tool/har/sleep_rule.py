@@ -36,6 +36,7 @@ WAKE_MOVING_S = 60      # ... moving epochs ends a sleep (getting up, awake)
 RESTLESS_WINDOW_S = 15 * 60
 RESTLESS_EVENTS = 3     # turn-overs in that window while asleep -> RESTLESS
 MIN_READINGS_PER_S = 5
+QUIET_MIN_SECONDS = 4   # seconds of change measured before "quiet" means anything
 
 
 class SleepTracker:
@@ -91,6 +92,16 @@ class SleepTracker:
         self.prev = excess
         while self.moves and self.moves[0][0] <= s - EPOCH_S:
             self.moves.popleft()
+
+    def quiet_s(self, now: float) -> float | None:
+        """Seconds since the last movement second in the zone; None until a few
+        seconds of change have been measured."""
+        if len(self.moves) < QUIET_MIN_SECONDS:
+            return None
+        last = max((sec for sec, m in self.moves if m), default=None)
+        if last is None:
+            return float(now - self.moves[0][0])
+        return float(now - (last + 1))
 
     # -- decision ----------------------------------------------------------
 

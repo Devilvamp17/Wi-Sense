@@ -60,6 +60,7 @@ MAX_SPAN_S = 6.0       # ...collected within this long, i.e. at least ~11 frames
 STALE_S = 3.0          # a node or link silent this long is shown offline
 USB_STALE_S = 7.0      # boards announce themselves every 5 s (MESH_NODE)
 RADAR_STALE_S = 2.0    # the radar reports every 100 ms
+STILL_ON_LINK_S = 4.0  # radar energy quiet this long + a disturbed link = a still person on it
 MOVING_HOLD_S = 3.0    # "moving" for this long after the last motion event
 RATE_SPAN_S = 3.0
 HOLD_S = pev.TIMEOUT_S # "recent motion" for this long after the last activity
@@ -387,7 +388,19 @@ class MeshEngine:
         # between. That is a zone, not a position, and never a head count.
         zones = sorted({self.zone(l) for l in moving})
 
-        if moving or radar_moving:
+        # A person sitting still ON a link keeps it above its empty-room level,
+        # which alone reads as motion (seated on the ESP-02/ESP-03 line: MOVING
+        # 100% of three 2026-12-04 takes). When the radar sees them and its
+        # energy has not changed for STILL_ON_LINK_S, that link marks where a
+        # still person is: 76-94% of those takes, 0-4% of walking takes.
+        quiet = self.sleep.quiet_s(now) if (self.sleep is not None and self.sleep.zone_m is None) else None
+        still_on_link = (moving and not radar_moving and radar_present
+                         and quiet is not None and quiet >= STILL_ON_LINK_S)
+        if still_on_link:
+            top = max(moving, key=lambda l: l.score)
+            state, source = "STILL PRESENCE", "CSI+RADAR"
+            detail = f"someone still near {self.zone(top)}"
+        elif moving or radar_moving:
             state = "MOVING"
             source = ("CSI+RADAR" if moving and radar_present else "CSI" if moving else "RADAR")
             if moving:
