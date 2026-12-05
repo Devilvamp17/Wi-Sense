@@ -85,6 +85,7 @@ Two generations live in the repo:
 | `mesh_sim.py`, `mesh_check.py` | Simulator for `--demo`; quick link-health check. |
 | `sleep_rule.py` | Rest / sleep labels (AWAY, AWAKE, RESTING, LIKELY ASLEEP, RESTLESS) from radar movement, actigraphy-style: a second with relative energy change > 0.15 is a movement second, a 30 s epoch with ≥ 5 is moving, still 20 min while present reads as asleep (dated from the start of the stillness). Uses radar energy change, not the engine's MOVING state, which fires for a still person sitting on a link. Describes a zone (bed distance band), never a person; zone presence comes from the zone gates' energy, not the module's single distance (which follows a walker). A zone only isolates someone if others stay at least one gate (0.7 m) nearer or farther from the radar. Thresholds from the 2026-12-04 takes; not yet scored on an overnight recording. |
 | `test_mesh_engine.py`, `test_mmwave.py`, `test_sleep_rule.py` | Tests (31 + 5 + 5). |
+| `espfi_v2.py`, `espfi_v2_round2.py`, `espfi_authors_models.py`, `benchmark_espfi.py` | Activity-recognition comparison on the public ESP-Fi HAR set (person-disjoint: test = participant 1). Models ranked by leave-one-person-out CV over participants 2-8 (490 files). Old pipeline 53.9%, MultiRocket on relative amplitude 74.7% (p < 0.001), authors' LSTM 41-51% on participant 1. Results: `espfi_v2_results.json`. Needs xgboost, lightgbm, aeon in lstm_env and `brew install libomp`. |
 
 ## Current hardware (as of 2026-12-04)
 

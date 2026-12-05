@@ -1,0 +1,2462 @@
+%=======================================================================
+%  CAPSTONE PROJECT REPORT -- MID SEMESTER EVALUATION
+%  Thapar Institute of Engineering and Technology, Patiala
+%
+%  Formatting implemented per "Report Format Guidelines":
+%    - A4 portrait, single side, coloured
+%    - Times New Roman throughout
+%    - 16pt bold chapter names, 14pt bold headings, 12pt body
+%    - 1.5 line spacing throughout
+%    - Page numbers bottom centre
+%    - Table content 10pt; table/figure captions 10pt
+%    - References single spaced, justified, numbered [n]
+%
+%  Page layout additionally follows the institute specimen, "Technical Report
+%  Format (MID SEMESTER 2026)":
+%    - Top-level headings (chapter names, ABSTRACT, LIST OF ..., APPENDIX ...)
+%      flush right in 16pt bold over a full-width rule, with no "CHAPTER n"
+%      line above them
+%    - TABLE OF CONTENTS with dot leaders and a "CHAPTER ... Page No." strip
+%    - LIST OF TABLES / LIST OF FIGURES with a "... No. / Caption / Page No."
+%      strip
+%    - Captions read "TABLE n: ..." / "FIGURE n: ..." in 10pt roman; table
+%      captions above the table, figure captions below the figure
+%
+%  DEVIATIONS FROM THE GUIDELINES, made at the author's request:
+%    - Margins are 1.15in left and 0.85in right/top (1.0in bottom), not the
+%      mandated 1.5in left / 1in elsewhere
+%    - A solid rule is drawn 0.5in inside the paper edge on every page; the
+%      guidelines and the specimen have no page border
+%  Both are confined to the PAGE GEOMETRY and PAGE BORDER blocks below and can
+%  be reverted there without touching anything else.
+%
+%  BUILD:  latexmk -pdf report.tex
+%  The bibliography is inlined (thebibliography), so no bibtex pass is needed.
+%  Requires the Thapar logo at figures/thapar_logo.jpg; without it the cover
+%  falls back to a visible red placeholder rather than failing to compile.
+%=======================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+%----------------------- PAGE GEOMETRY --------------------------------
+% Margins are tighter than the 1.5in/1in the guidelines specify, at the
+% author's request, and are set to leave clearance inside the page border
+% drawn below. `footskip' keeps the centred page number above the border rule.
+\usepackage[a4paper,left=1.15in,right=0.85in,top=0.85in,bottom=1.0in,
+            footskip=0.32in]{geometry}
+
+%----------------------- MATH (load before the Times math font) -------
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+%----------------------- FONTS (Times New Roman) ----------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+% newtx gives the closest match to Times New Roman, but it is not part of a
+% BasicTeX/MacTeX-minimal installation. Fall back to mathptmx (Nimbus Roman,
+% metrically identical to Times) so the document compiles unchanged on a
+% machine without the full TeX Live font tree.
+\IfFileExists{newtxtext.sty}{%
+  % amssymb and newtxmath both define \Bbbk; release it so newtxmath may win.
+  \let\Bbbk\relax
+  \usepackage{newtxtext}%  Times-compatible text
+  \usepackage{newtxmath}%  Times-compatible math
+}{%
+  \usepackage{mathptmx}%   Times text + Times math
+}
+
+%----------------------- CORE PACKAGES --------------------------------
+\usepackage{setspace}
+\usepackage{graphicx}
+% provides the "max width" key used by the pre-rendered figures
+\usepackage[export]{adjustbox}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{chngcntr}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{multicol}
+\usepackage[hidelinks]{hyperref}
+
+% Format template numbers figures/tables continuously (TABLE 1, FIGURE 1),
+% not per chapter.
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc,fit,backgrounds}
+\pgfplotsset{compat=1.18}
+
+%----------------------- PAGE BORDER ----------------------------------
+% A single solid rule inset from the paper edge on every page, cover included.
+% Drawn into the shipout background so it costs no vertical space and cannot
+% interact with float placement or page breaking.
+\usepackage{eso-pic}
+\newlength{\borderinset}\setlength{\borderinset}{0.5in}
+\newlength{\borderwidthx}\newlength{\borderheighty}
+\setlength{\borderwidthx}{\dimexpr\paperwidth-2\borderinset\relax}
+\setlength{\borderheighty}{\dimexpr\paperheight-2\borderinset\relax}
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \begin{tikzpicture}[overlay]
+      \draw[line width=0.8pt]
+        (\borderinset,\borderinset) rectangle
+        ++(\borderwidthx,\borderheighty);
+    \end{tikzpicture}}}
+
+%----------------------- LINE SPACING ---------------------------------
+\onehalfspacing
+
+% Never strand the first or last line of a paragraph on its own page. With the
+% class default (150) TeX willingly breaks a two-line paragraph in half rather
+% than leave a page slightly short, which was splitting the abstract's keyword
+% line onto a page of its own.
+\widowpenalty=10000
+\clubpenalty=10000
+\brokenpenalty=10000
+
+% Long \texttt{} identifiers (file names, command-line flags) cannot hyphenate
+% and were pushing a handful of justified lines past the right margin. A little
+% emergency stretch resolves them without loosening ordinary paragraphs.
+\setlength{\emergencystretch}{2em}
+
+%----------------------- HEADING SIZES --------------------------------
+% Chapter names: 16pt bold. Headings: 14pt bold. Body: 12pt.
+% Layout follows the institute's specimen report ("Technical Report Format,
+% MID SEMESTER 2026"): the chapter *name* alone -- no "CHAPTER n" line -- set
+% flush right in 16pt bold over a rule spanning the text block. The same
+% format is inherited by the unnumbered front-matter headings (ABSTRACT,
+% DECLARATION, ...) and by the appendices, so every top-level heading in the
+% document looks identical, exactly as in the specimen.
+% titlesec only honours its optional after-code in `display' shape, and
+% `display' with an empty label leaves a blank line where "CHAPTER n" used to
+% be. The title and its rule are therefore emitted together from one macro
+% used as the last token of the before-code, which titlesec hands the title.
+\newcommand{\chapterheading}[1]{%
+  {\fontsize{16}{19}\selectfont\raggedleft\MakeUppercase{#1}\par}%
+  \nobreak\vspace{3pt}\hrule height 1.6pt\relax}
+\titleformat{\chapter}[block]{\normalfont\bfseries}{}{0pt}{\chapterheading}
+\titlespacing*{\chapter}{0pt}{-28pt}{14pt}
+
+\titleformat{\section}
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\fontsize{12}{15}\selectfont\bfseries}{\thesubsubsection}{1em}{}
+
+% Tightened against the 30-page limit. The specimen mandates roughly 45
+% numbered headings; at the class defaults their surrounding glue alone costs
+% more than a page. Sizes and weights are unchanged.
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{5pt}{2pt}
+
+\setcounter{secnumdepth}{3}
+% Contents lists sections only. At tocdepth 3 the TOC ran to four pages, which
+% is unaffordable against the 30-page limit; subsection numbering is unchanged
+% in the body.
+\setcounter{tocdepth}{1}
+
+%----------------------- CONTENTS LISTS -------------------------------
+% [titles] keeps titlesec in charge of the TABLE OF CONTENTS / LIST OF ...
+% headings; tocloft only styles the entries. The specimen report carries dot
+% leaders on every level including chapters, which the report class omits.
+\usepackage[titles]{tocloft}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftchappagefont}{\bfseries}
+\setlength{\cftbeforechapskip}{2pt}
+
+%----------------------- PAGE NUMBERING -------------------------------
+% Bottom centre, no header rule.
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}\fancyfoot[C]{\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+%----------------------- CAPTIONS (10pt) ------------------------------
+\DeclareCaptionFont{tenpt}{\fontsize{10}{12}\selectfont}
+% The specimen prints captions as "TABLE 1: ..." / "FIGURE 1: ..." in 10pt
+% roman, centred -- the label is not emboldened.
+\captionsetup{font={tenpt,stretch=1.0},labelfont=tenpt,
+              justification=centering}
+% longtable captions must avoid setspace's `stretch' and the centering glue:
+% both leave infinitely shrinkable glue in a box longtable has to split across
+% pages, which raises "Infinite glue shrinkage found in box being split".
+\captionsetup[longtable]{font=tenpt,labelfont=tenpt,
+              justification=justified,singlelinecheck=false}
+\renewcommand{\figurename}{FIGURE}
+\renewcommand{\tablename}{TABLE}
+\captionsetup[table]{position=above}
+
+%----------------------- FLOAT PLACEMENT ------------------------------
+% Purely typographic. LaTeX's defaults are conservative and strand large
+% amounts of whitespace on pages carrying tables/figures. Relaxing them lets
+% floats pack against text instead of forcing near-empty float pages.
+% Nothing about the mandated formatting (12pt, 1.5 spacing, margins) changes.
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+% When a float does end up alone on a float page, sit it at the top rather than
+% floating it in the vertical centre, where it reads as a mistake.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt plus 1fil}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+%----------------------- TABLE BODY FONT (10pt) -----------------------
+\newcommand{\tablefont}{\fontsize{10}{13}\selectfont}
+\renewcommand{\arraystretch}{1.08}
+
+% Float separation, likewise trimmed from the class defaults (about 20pt each).
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+
+% Left-aligned fixed-width column. Narrow justified columns stretch inter-word
+% spacing badly, so wide-content tables use L{} instead of p{}.
+\newcolumntype{L}[1]{p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+%----------------------- CODE / TERMINAL LISTINGS ---------------------
+\definecolor{listingbg}{RGB}{246,246,246}
+\definecolor{listingrule}{RGB}{200,200,200}
+\lstdefinestyle{terminal}{
+  basicstyle=\ttfamily\fontsize{8}{10}\selectfont,
+  backgroundcolor=\color{listingbg},
+  frame=single,
+  rulecolor=\color{listingrule},
+  framesep=6pt,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b,
+  aboveskip=10pt,
+  belowskip=10pt,
+}
+\lstset{style=terminal}
+
+%----------------------- TIKZ HELPERS ---------------------------------
+% Activation bar for the sequence diagram. Defined here, not inside the figure:
+% a \newcommand sitting inside an \IfFileExists argument makes #1 an illegal
+% parameter number.
+\newcommand{\seqact}[3]{\draw[fill=green!14, draw=green!50!black]
+  (#1-0.12,#2) rectangle (#1+0.12,#3);}
+
+%----------------------- PLACEHOLDER MACRO ----------------------------
+% Every value below that is still unknown renders in red so it cannot be
+% submitted by accident. Replace the definition, not the usage.
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+%=======================================================================
+%  PROJECT / TEAM DETAILS -- EDIT THIS BLOCK ONLY
+%=======================================================================
+% Title, team, mentors and CPG number taken from the approved Capstone Project
+% Proposal cover page (March 2026).
+\newcommand{\projecttitle}{WiFi-Based HAR Detection}
+\newcommand{\projecttitleshort}{WiFi-Based HAR Detection}
+
+\newcommand{\branchname}{COE/COPC}
+\newcommand{\cpgno}{42}
+\newcommand{\mentorname}{Dr.\ Harcharan Jit Singh}
+\newcommand{\mentordesig}{System Admin}
+\newcommand{\comentorname}{Dr.\ Ravneet Kaur}
+\newcommand{\comentordesig}{Assistant Professor}
+\newcommand{\hodname}{Dr.\ Neeraj Kumar}
+\newcommand{\semesterofwork}{{7th}}
+\newcommand{\yearofwork}{2026}
+\newcommand{\submissionmonth}{August 2026}
+
+% Team members, in the order given on the proposal cover page.
+\newcommand{\memberAname}{Arnav Goyal}        \newcommand{\memberAroll}{102303242}
+\newcommand{\memberBname}{Amritesh Bhardwaj}  \newcommand{\memberBroll}{102303253}
+\newcommand{\memberCname}{Gurnoor Singh Pannu}\newcommand{\memberCroll}{102303654}
+\newcommand{\memberDname}{Priyansh Jain}      \newcommand{\memberDroll}{102303427}
+\newcommand{\memberEname}{Agampreet Singh}    \newcommand{\memberEroll}{102317078}
+%=======================================================================
+
+\begin{document}
+
+%----------------------- FRONT MATTER ---------------------------------
+\pagenumbering{roman}
+
+% The specimen report heads each contents list with a column strip. These have
+% to be written into the .lot/.lof before the first float is captioned, hence
+% their position here rather than next to \listoftables / \listoffigures.
+\newcommand{\listcolumnhead}[1]{%
+  \protect\vspace{2pt}\protect\noindent
+  \protect\textbf{#1 No.}\protect\hfill\protect\textbf{Caption}%
+  \protect\hfill\protect\textbf{Page No.}\protect\par
+  \protect\vspace{4pt}}
+\addtocontents{lot}{\listcolumnhead{Table}}
+\addtocontents{lof}{\listcolumnhead{Figure}}
+
+\clearpage
+%=======================================================================
+%  (inlined from frontmatter/titlepage.tex)
+%=======================================================================
+%======================= COVER PAGE / TITLE PAGE =======================
+\thispagestyle{empty}
+\begin{center}
+\singlespacing
+\vspace*{0.2in}
+
+{\fontsize{16}{19}\selectfont\bfseries \MakeUppercase{\projecttitle}}
+
+\vspace{0.45in}
+
+{\fontsize{14}{17}\selectfont\bfseries Capstone Project Report}
+
+\vspace{0.25in}
+
+{\fontsize{14}{17}\selectfont\bfseries MID SEMESTER EVALUATION}
+
+\vspace{0.35in}
+
+{\fontsize{12}{15}\selectfont\bfseries Submitted by:}
+
+\vspace{0.18in}
+
+{\fontsize{12}{15}\selectfont\bfseries
+(\rule{0pt}{0cm}\memberAroll)~\MakeUppercase{\memberAname}\\
+(\rule{0pt}{1cm}\memberBroll)~\MakeUppercase{\memberBname}\\
+(\rule{0pt}{1cm}\memberCroll)~\MakeUppercase{\memberCname}\\
+(\rule{0pt}{1cm}\memberDroll)~\MakeUppercase{\memberDname}\\
+(\rule{0pt}{1cm}\memberEroll)~\MakeUppercase{\memberEname}
+}
+
+\vspace{0.3in}
+
+{\fontsize{12}{15}\selectfont\bfseries BE Third Year, \branchname}
+
+\vspace{0.2in}
+
+{\fontsize{12}{15}\selectfont\bfseries CPG No: \cpgno}
+
+\vspace{0.3in}
+
+{\fontsize{12}{15}\selectfont Under the Mentorship of}
+
+\vspace{0.18in}
+
+{\fontsize{12}{15}\selectfont \mentorname}\\[2pt]
+{\fontsize{12}{15}\selectfont \mentordesig}
+
+\vspace{0.15in}
+
+{\fontsize{12}{15}\selectfont \comentorname}\\[2pt]
+{\fontsize{12}{15}\selectfont \comentordesig}
+
+\vspace{0.3in}
+
+% The logo is the one asset that cannot live inside main.tex. If it has not
+% been uploaded, the document still compiles and shows a placeholder instead
+% of failing with "File not found".
+% NOTE ON LOGO QUALITY: the supplied thapar_logo.jpg is only 176x85 px, so it
+% prints soft at any size. Replacing the file with a higher-resolution copy
+% (>= 900 px wide, or a PDF/EPS vector) sharpens it with no change here.
+\IfFileExists{figures/thapar_logo.jpg}{%
+  \includegraphics[height=1.45in,keepaspectratio]{figures/thapar_logo.jpg}%
+}{%
+  \IfFileExists{thapar_logo.jpg}{%
+    \includegraphics[height=1.45in,keepaspectratio]{thapar_logo.jpg}%
+  }{%
+    \fbox{\begin{minipage}[c][1.05in][c]{2.2in}\centering
+      \TODO{Upload thapar\_logo.jpg}
+    \end{minipage}}%
+  }%
+}
+
+\vspace{0.3in}
+
+{\fontsize{12}{15}\selectfont\bfseries Computer Science and Engineering Department}\\[3pt]
+{\fontsize{12}{15}\selectfont\bfseries Thapar Institute of Engineering and Technology, Patiala}\\[3pt]
+{\fontsize{12}{15}\selectfont\bfseries \submissionmonth}
+
+\end{center}
+\clearpage
+
+
+\setcounter{page}{1}
+\clearpage
+%=======================================================================
+%  (inlined from frontmatter/abstract.tex)
+%=======================================================================
+%============================= ABSTRACT ================================
+\chapter*{ABSTRACT}
+\addcontentsline{toc}{chapter}{ABSTRACT}
+\markboth{ABSTRACT}{}
+
+
+
+Wireless sensing turns an ordinary WiFi link into a sensor by exploiting changes in Channel State Information (CSI) caused by human movement. Unlike cameras, it requires no wearable device and reuses existing indoor infrastructure. Although WiFi-based Human Activity Recognition (HAR) research reports accuracies above 95\%, most results rely on research-grade multi-antenna hardware, patched firmware, and high packet rates. This project investigates how much of this capability survives on a single commodity ESP32.
+
+A complete acquisition, preprocessing, and classification pipeline was developed using one ESP32 as a passive receiver on a 20 MHz 2.4 GHz channel. The system parses CSI streams, isolates a transmitter by MAC address, detects subcarrier ordering at runtime, and extracts the 48 data subcarriers of IEEE 802.11 OFDM. A denoising pipeline combining Hampel outlier rejection, Hamming FIR smoothing, and Daubechies-4 wavelet thresholding feeds a Random Forest using 19 scale-invariant window features and a reference LSTM model. Presence detection is handled independently using a calibrated motion-energy threshold requiring no training.
+
+Three findings emerged. First, evaluation methodology strongly affects accuracy: random overlapping-window splits produced 100\% accuracy on meaningless labels, while grouped leave-one-take-out evaluation achieved 48.7\% versus a 59.0\% baseline. Second, no reusable pretrained CSI model was found across three sources and 27 repositories; existing weights failed due to sample-rate and carrier-frequency mismatch. Third, on the public ESP-Fi HAR dataset, the system achieved 64.3\% per-file and 41.7\% per-window accuracy across seven classes, versus a 14.3\% baseline. Results show strong recognition of gross motion but limited performance for subtle postural activities, motivating a practical three-class deployment.
+
+\medskip
+\noindent\textbf{Keywords:} Channel State Information, WiFi Sensing, Human
+Activity Recognition, ESP32, Device-Free Sensing, LSTM, Random Forest,
+Evaluation Leakage.
+
+\clearpage
+
+\clearpage
+%=======================================================================
+%  (inlined from frontmatter/declaration.tex)
+%=======================================================================
+%============================ DECLARATION ==============================
+\chapter*{DECLARATION}
+\addcontentsline{toc}{chapter}{DECLARATION}
+\markboth{DECLARATION}{}
+
+We hereby declare that the design principles and working prototype model of
+the project entitled \textbf{\projecttitle} is an authentic record of our own
+work carried out in the Computer Science and Engineering Department, TIET,
+Patiala, under the guidance of \mentorname{} and \comentorname{} during
+\semesterofwork{} semester (\yearofwork).
+
+\vspace{0.5in}
+
+\noindent Date: 22 August, 2026
+
+\vspace{0.4in}
+
+\begin{center}
+
+\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
+\hline
+\rule{0pt}{1cm}\textbf{Roll No.} & \textbf{Name} & \textbf{Signature} \\
+\hline
+\rule{0pt}{1cm}\memberAroll & \memberAname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/arnav.png}} \\
+\rule{0pt}{1cm}\memberBroll & \memberBname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/amritesh.png}} \\
+\rule{0pt}{1cm}\memberCroll & \memberCname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/gurnoor.png}} \\
+\rule{0pt}{1cm}\memberDroll & \memberDname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/priyansh.png}} \\
+\rule{0pt}{1cm}\memberEroll & \memberEname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/agam.png}} \\
+\hline
+\end{tabularx}
+\end{center}
+
+
+
+\vspace{0.55in}
+
+\noindent Counter Signed By:
+
+\vspace{0.35in}
+
+\noindent
+\begin{tabular}{@{}p{2.7in}p{2.7in}@{}}
+
+\textbf{Faculty Mentor:} & \textbf{Co-Mentor:} \\[0.55in]
+
+\includegraphics[
+    width=3.0cm,
+    height=1.5cm
+]{figures/sir.png}
+&
+\includegraphics[
+    width=3.0cm,
+    height=1.5cm
+]{figures/mam.png}
+\\[4pt]
+
+\mentorname & \comentorname \\[4pt]
+
+\mentordesig & \comentordesig \\[4pt]
+
+CSED, & CSED, \\[4pt]
+
+TIET, Patiala & TIET, Patiala \\
+
+\end{tabular}
+
+\clearpage
+
+\clearpage
+%=======================================================================
+%  (inlined from frontmatter/acknowledgement.tex)
+%=======================================================================
+%========================= ACKNOWLEDGEMENT =============================
+\chapter*{ACKNOWLEDGEMENT}
+\addcontentsline{toc}{chapter}{ACKNOWLEDGEMENT}
+\markboth{ACKNOWLEDGEMENT}{}
+
+We would like to express our thanks to our mentor(s) \mentorname{} and
+\comentorname. They have been of great help in our venture and an
+indispensable resource of technical knowledge. They are truly amazing mentors
+to have.
+
+We are also thankful to \hodname, Head, Computer Science and Engineering
+Department, the entire faculty and staff of the Computer Science and
+Engineering Department, and also our friends who devoted their valuable time
+and helped us in all possible ways towards successful completion of this
+project. We thank all those who have contributed either directly or indirectly
+towards this project.
+
+We further acknowledge the maintainers of the open-source projects on which
+this work depends, in particular the ESP32-CSI-Tool firmware, the ESP-Fi HAR
+dataset, and the NumPy, SciPy, PyWavelets, scikit-learn and PyTorch scientific
+computing ecosystems. A project of this scope would not have been feasible
+within a single semester without them.
+
+Lastly, we would also like to thank our families for their unyielding love and
+encouragement. They always wanted the best for us and we admire their
+determination and sacrifice.
+
+\vspace{0.5in}
+
+\noindent Date: 22 August, 2026
+
+\vspace{0.4in}
+
+\begin{center}
+
+\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|}
+\hline
+\rule{0pt}{1cm}\textbf{Roll No.} & \textbf{Name} & \textbf{Signature} \\
+\hline
+\rule{0pt}{1cm}\memberAroll & \memberAname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/arnav.png}} \\
+\rule{0pt}{1cm}\memberBroll & \memberBname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/amritesh.png}} \\
+\rule{0pt}{1cm}\memberCroll & \memberCname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/gurnoor.png}} \\
+\rule{0pt}{1cm}\memberDroll & \memberDname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/priyansh.png}} \\
+\rule{0pt}{1cm}\memberEroll & \memberEname & \raisebox{-0.2\height}{\includegraphics[width=3.0cm,height=0.8cm,keepaspectratio]{figures/agam.png}} \\
+\hline
+\end{tabularx}
+\end{center}
+
+\clearpage
+
+
+% ---- Table of contents / lists ----
+% Single-spaced, as the guidelines already prescribe for the reference list:
+% at 1.5 the contents ran to two pages of an unusually tight page budget.
+\begingroup
+\singlespacing
+% Size and weight now come from the \chapter titleformat, so these are plain
+% names; embedding font switches here would fight it.
+\renewcommand{\contentsname}{Table of Contents}
+\renewcommand{\listtablename}{List of Tables}
+\renewcommand{\listfigurename}{List of Figures}
+\tableofcontents
+\clearpage
+\listoftables
+\addcontentsline{toc}{chapter}{LIST OF TABLES}
+\clearpage
+\listoffigures
+\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+\endgroup
+\clearpage
+
+\clearpage
+%=======================================================================
+%  (inlined from frontmatter/abbreviations.tex)
+%=======================================================================
+%======================= LIST OF ABBREVIATIONS =========================
+\chapter*{LIST OF ABBREVIATIONS}
+\addcontentsline{toc}{chapter}{LIST OF ABBREVIATIONS}
+\markboth{LIST OF ABBREVIATIONS}{}
+
+\begingroup
+\singlespacing
+\tablefont
+\begin{longtable}{@{}p{1.3in}p{4.0in}@{}}
+\textbf{AP}      & Access Point \\
+\textbf{API}     & Application Programming Interface \\
+\textbf{CLI}     & Command Line Interface \\
+\textbf{CSED}    & Computer Science and Engineering Department \\
+\textbf{CSI}     & Channel State Information \\
+\textbf{DC}      & Direct Current (zero-frequency subcarrier) \\
+\textbf{DFT}     & Discrete Fourier Transform \\
+\textbf{DSP}     & Digital Signal Processing \\
+\textbf{DWT}     & Discrete Wavelet Transform \\
+\textbf{ESP-IDF} & Espressif IoT Development Framework \\
+\textbf{FFT}     & Fast Fourier Transform \\
+\textbf{FIR}     & Finite Impulse Response \\
+\textbf{GUI}     & Graphical User Interface \\
+\textbf{HAR}     & Human Activity Recognition \\
+\textbf{HT}      & High Throughput (IEEE 802.11n mode) \\
+\textbf{IoT}     & Internet of Things \\
+\textbf{LLTF}    & Legacy Long Training Field \\
+\textbf{LOTO}    & Leave-One-Take-Out (grouped cross-validation) \\
+\textbf{LSTM}    & Long Short-Term Memory \\
+\textbf{MAC}     & Media Access Control (address) \\
+\textbf{MAD}     & Median Absolute Deviation \\
+\textbf{MIMO}    & Multiple-Input Multiple-Output \\
+\textbf{ML}      & Machine Learning \\
+\textbf{MLP}     & Multi-Layer Perceptron \\
+\textbf{MPS}     & Metal Performance Shaders (Apple GPU backend) \\
+\textbf{NIC}     & Network Interface Card \\
+\textbf{OFDM}    & Orthogonal Frequency Division Multiplexing \\
+\textbf{RF}      & Random Forest \\
+\textbf{RSSI}    & Received Signal Strength Indicator \\
+\textbf{SISO}    & Single-Input Single-Output \\
+\textbf{SRS}     & Software Requirements Specification \\
+\textbf{TIET}    & Thapar Institute of Engineering and Technology \\
+\textbf{USB}     & Universal Serial Bus \\
+\textbf{WBS}     & Work Breakdown Structure \\
+\textbf{WDT}     & Watchdog Timer \\
+\end{longtable}
+\endgroup
+
+
+
+\clearpage
+
+
+%----------------------- MAIN MATTER ----------------------------------
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% The uncaptioned LIST OF ABBREVIATIONS longtable silently consumes a table
+% number (longtable steps the counter for every instance, captioned or not),
+% which used to make the first table of Chapter 1 "TABLE 2". Reclaim it so the
+% main matter starts at TABLE 1.
+\setcounter{table}{0}
+
+% Separates the front-matter entries from the chapter entries in the TOC,
+% as in the specimen report.
+\addtocontents{toc}{\protect\vspace{10pt}}
+\addtocontents{toc}{\protect\noindent\protect\textbf{CHAPTER}%
+  \protect\dotfill\protect\textbf{Page No.}\protect\par}
+\addtocontents{toc}{\protect\vspace{4pt}}
+
+\clearpage
+%=======================================================================
+%  (inlined from chapters/ch1_introduction.tex)
+%=======================================================================
+%========================= CHAPTER 1 ===================================
+\chapter{Introduction}
+\label{ch:introduction}
+
+\section{Project Overview}
+\label{sec:overview}
+
+Every WiFi receiver estimates how the radio channel distorted each packet it
+decodes. In an OFDM system that estimate is one amplitude and phase per
+subcarrier, known as the Channel State Information (CSI), computed tens of
+times per second as a by-product of normal communication
+\cite{halperin2011tool, yang2013rssi}. The channel response is a property of
+the room rather than of the radio, so a person moving between transmitter and
+receiver changes reflected path lengths and thereby changes CSI amplitude
+characteristically of the motion \cite{wang2015understanding,
+ma2019wifisensing}. Sensing built on this effect is device-free, records no
+imagery, functions in darkness and reuses installed infrastructure
+\cite{lara2013survey, adib2013seethrough}, and a decade of work on Human
+Activity Recognition (HAR), fall detection and localisation rests on those
+properties \cite{yousefi2017survey, wang2017rtfall, palipana2017falldefi}.
+
+Reported accuracies are high. The reference paper adopted here
+\cite{abuhoureyah2024wifi} reports 97.5\% across seven activities including
+through-wall operation, and comparable figures recur across the field
+\cite{wang2017devicefree, chen2019attention, zheng2019widar}. The hardware
+behind them is less prominent. That result used a four-antenna MIMO adapter on
+patched Nexmon firmware \cite{gringoli2019nexmon} and much of the remaining
+literature uses the Intel~5300 NIC \cite{halperin2011tool}, both supplying
+multiple spatially separated antennas, calibrated phase and packet rates in the
+hundreds of hertz. A commodity ESP32 supplies none of these. It has one
+antenna, uncalibrated phase, 20~MHz of bandwidth at 2.4~GHz and a CSI rate near
+22~Hz, at one to two orders of magnitude lower cost. Whether WiFi sensing works
+is settled. What remains open is how much published capability survives
+the move to single-antenna commodity hardware, and how the surviving capability
+can be measured honestly.
+
+We built a complete acquisition-to-inference stack to answer that question
+(Chapters~\ref{ch:methodology} and~\ref{ch:design}). Three findings follow,
+each reported in full in Chapter~\ref{ch:methodology}. Evaluation methodology
+dominates reported accuracy, since on a recording deliberately labelled to
+carry no information a random split of overlapping windows returned 100.0\%
+where a grouped split returned 48.7\% against a 59.0\% baseline. No reusable
+pretrained CSI model exists, since of 27 surveyed repositories the only two
+shipping HAR weights classify Gaussian noise identically to real CSI. Motion
+scale bounds achievable accuracy, since ESP-Fi recall separates into gross
+whole-body motion at 80 to 100\% and postural motion at 20 to 40\%. That
+separation is the direct evidence for scoping the deployed system to three
+classes.
+
+\section{Need Analysis}
+\label{sec:need-analysis}
+
+Demographic change drives the need for low-cost device-free indoor sensing. The
+global population aged 60 and over is projected to roughly double between 2020
+and 2050 \cite{un2022ageing}, and falls are the second leading cause of
+unintentional injury death worldwide \cite{who2021falls}. Outcome depends
+heavily on detection speed, which makes continuous unobtrusive monitoring of
+older adults living alone a problem of direct public-health significance.
+
+Each established approach carries a disqualifying cost. Wearables depend on the
+subject remembering to wear and charge a device, which is the compliance
+assumption that fails in the population most at risk \cite{lara2013survey}.
+Cameras are unacceptable in bedrooms and bathrooms, where a large share of
+domestic falls occur. Dedicated installations avoid both problems only by
+requiring hardware fitted in every monitored room. WiFi CSI sensing avoids all
+three costs at once, which is why the field exists. What it has not delivered
+is an implementation cheap enough to deploy widely, because the dominant
+research platforms are discontinued, expensive or dependent on firmware
+patching \cite{gringoli2019nexmon}. The resulting gap concerns evidence rather
+than concept, since deploying on the strength of a 97.5\% figure obtained from
+a four-antenna array would be a serious engineering error.
+
+\section{Research Gaps}
+\label{sec:research-gaps}
+
+\noindent Gap 1. Reported accuracy is coupled to multi-antenna
+hardware. The reference paper obtained its 97.5\% from a four-antenna adapter
+\cite{abuhoureyah2024wifi} and Widar3.0 obtains cross-domain generalisation
+from multiple spatially separated links \cite{zheng2019widar}. Few studies
+isolate antenna count, so single-antenna performance cannot be predicted from
+published results, and ESP32-class work addresses only coarse presence
+detection \cite{hernandez2020lightweight, atif2020wiesp}.
+
+\noindent Gap 2. No reusable pretrained models exist for CSI HAR. Of 27
+repositories linked from a community survey, only SHARP and SHARPax ship usable
+HAR weights \cite{meneghello2023sharp}. Every new deployment must therefore
+collect and label its own data, which is the largest single cost in the field,
+and benchmark libraries \cite{yang2023sensefi} standardise evaluation without
+addressing it.
+
+\noindent Gap 3. Overlapping windows leak information into evaluation.
+Adjacent sliding windows share most of their samples, so a random split
+measures memorisation rather than generalisation. This is the leakage
+formalised by Kaufman et~al.\ \cite{kaufman2012leakage}, and grouped
+cross-validation is the established remedy \cite{roberts2017crossvalidation}.
+Many papers nonetheless describe their splitting strategy in too little detail
+to determine whether grouping was applied.
+
+\noindent Gap 4. Sample rate and carrier frequency are unstated transfer
+barriers. The two models tested here were trained at 167 and 133~Hz on 5~GHz
+carriers, yielding $\pm83$~Hz of observable Doppler and a resolvable velocity of
+1.7 to 2.5~m/s, whereas a commodity ESP32 on 2.4~GHz observes 22~Hz,
+$\pm11$~Hz and 0.68~m/s, at which walking already aliases. Neither model documents the constraint and neither degrades
+gracefully \cite{hernandez2023edge}, and the ESP-Fi benchmark documents no
+sample rate at all \cite{meneghello2023dataset}.
+
+\noindent Gap 5. Environment and location dependence remain unsolved.
+Models trained in one room do not transfer to another, because the multipath
+structure carrying the information is a property of that room's geometry, and
+the reference paper states this of its own model \cite{abuhoureyah2024wifi}.
+The approaches that address it \cite{jiang2018towards, zheng2019widar} require
+multiple receivers, antennas or environments, and so reintroduce the costs they
+were meant to remove. This project therefore treats presence detection and
+activity classification as architecturally separate subsystems.
+
+\section{Problem Definition and Scope}
+\label{sec:problem-definition}
+
+Given a stream of CSI amplitude vectors captured by a single stationary
+commodity ESP32 operating in passive mode on a 20~MHz 2.4~GHz channel,
+determine whether a human being is present in the monitored space and which of
+a defined set of coarse activities that person is performing. Every reported
+accuracy must be obtained under a validation protocol that holds out whole
+recordings, and must be reported against its majority-class baseline.
+
+\medskip
+\noindent In scope. Presence detection by calibrated motion-energy
+thresholding with hysteresis and 15-second recalibration. Activity
+classification over three classes, namely \texttt{empty}, \texttt{sitting} and
+\texttt{walking}. Amplitude-only processing of 48 data subcarriers from one
+MAC-selected transmitter. Two model families trained and validated identically.
+Offline training with grouped validation and live inference with a
+recorded-replay fallback. Benchmarking against a public dataset under its own
+session-disjoint split.
+
+\noindent Excluded on evidence. Through-wall
+sensing and multi-person scenarios, because one antenna cannot synthesise the
+spatial diversity that separates superposed reflections (Gap~1). Cross-room
+generalisation, because activity models are location-bound (Gap~5). Seven-class
+recognition, because ESP-Fi recall falls to between 20 and 40\% for postural
+motion on comparable hardware. Phase-based methods, because phase is
+uncalibrated on this hardware. Fine-grained gestures, because they require a
+path-length resolution that 20~MHz at 22~Hz cannot provide.
+
+\section{Assumptions and Constraints}
+\label{sec:assumptions}
+
+Table~\ref{tab:assumptions} states each operating assumption together with the
+consequence of violating it, and lists the measured platform constraints that
+bound the design. Stating the failure mode alongside the assumption identifies
+which assumptions are critical to the result rather than merely convenient.
+
+\begin{table}[htbp]
+\centering
+\caption{Operating assumptions with their failure modes, and measured platform constraints.}
+\label{tab:assumptions}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}L{1.4in}L{1.45in}X@{}}
+\toprule
+\textbf{Assumption} & \textbf{Basis} & \textbf{Failure mode} \\
+\midrule
+One dominant transmitter & 471 frames captured, 278 from the dominant one & Filters operate on interleaved, unrelated channels \\
+Amplitude alone suffices & Reference method, phase uncalibrated & Some velocity information is unavailable \\
+Uniform frame arrival & Jitter 1.00$\times$ median & FIR and wavelet stages assume uniform sampling \\
+Inference room resembles training room & Models are location-bound & Classification degrades, presence unaffected \\
+\midrule
+\textbf{Constraint} & \textbf{Value} & \textbf{Consequence} \\
+\midrule
+CSI frame rate & $\approx$22~Hz & 64-frame window spans $\approx$3~s, Doppler observable to $\pm11$~Hz only \\
+Antennas and bandwidth & 1 (SISO), 20~MHz & No spatial diversity, path resolution $\approx$15~m \\
+Usable subcarriers & 48 of 64 & 12 null and 4 pilot bins carry no channel information \\
+Corrupted rows, header field & $\approx$1\%, unreliable & Firmware reports \texttt{data->len} of 384 while emitting 128, so rows are validated by token count \\
+Python environments & 2, version-pinned & No PyTorch wheels for 3.14, LSTM runs under 3.12 \\
+Hampel replacement rate & 5.23\% & A genuinely impulsive noise environment \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Standards}
+\label{sec:standards}
+
+The system operates entirely within IEEE~Std 802.11
+\cite{ieee80211-2020}, uses no proprietary extension and transmits nothing.
+Three elements of the standard are load-bearing. The 20~MHz OFDM
+subcarrier structure of 48 data, 4 pilot and 12 null bins is the correctness
+criterion for subcarrier layout detection, since a candidate interpretation is
+accepted only when it resolves to exactly that decomposition. The
+Legacy Long Training Field, from which CSI is estimated, is present in
+all 802.11a/g/n/ac transmissions, which makes the receiver independent of the
+transmitter's operating mode. Legacy non-HT operation fixes
+observation to a 20~MHz channel and yields a consistent 64-bin frame. On the
+software side, IEEE~830 conventions inform the Software Requirements
+Specification of Section~\ref{sec:srs}, PEP~8 governs Python
+formatting, IEEE citation style is used throughout, and both Python
+environments are version-pinned exactly. 
+
+\section{Objectives}
+\label{sec:objectives}
+
+
+\begin{enumerate}[label=\textbf{O\arabic*.},leftmargin=*,itemsep=0pt,topsep=2pt]
+  \item Evaluate deep learning techniques for WiFi CSI-based HAR to identify the optimal model for accuracy, efficiency, and speed.
+  \item Build an ESP32-based WiFi CSI data acquisition system to collect real-time signals and construct a reliable training dataset.
+  \item Develop a low-latency, real-time Human Activity Recognition system using acquired WiFi CSI data to accurately classify predefined activities.
+  \item Validate the HAR model's accuracy, robustness, and reliability in diverse, real-world working environments under practical conditions.
+\end{enumerate}
+
+\section{Methodology}
+\label{sec:methodology-intro}
+
+The project proceeds in six stages, detailed in Chapter~\ref{ch:methodology}.
+(1)~Platform characterisation. Frame rate, signal strength, rejection
+rate, subcarrier layout and per-transmitter frame share were measured rather
+than assumed. Three findings from this stage
+(Section~\ref{subsec:findings}) then determined the parser design.
+(2)~Preprocessing implementation. The reference conditioning chain was
+implemented and covered by an automated suite running against two real captures
+with different subcarrier layouts. (3)~Evaluation protocol first.
+Before any model was trained for results, we built the protocol and tested it
+against a negative control whose labels carry no information. A protocol
+scoring highly on such data is invalid regardless of what it reports elsewhere,
+which makes this ordering the methodological core of the project.
+(4)~Parallel modelling. Both models were trained on identical data
+under identical validation. (5)~Transfer investigation. Pretrained
+models were evaluated for reuse with Gaussian noise as a control input, which
+converted an ambiguous result into a definite one.
+(6)~Third-party benchmarking on ESP-Fi HAR under its authors' split
+supplies a reference point independent of locally collected data.
+
+\section{Project Outcomes and Deliverables}
+\label{sec:outcomes}
+
+The proposed system provides environmental, economic, and social benefits by
+using a low-power ESP32 microcontroller while reusing existing WiFi
+infrastructure. It introduces no additional RF emissions and consumes less
+power than continuously operating camera-based monitoring systems. The use of
+low-cost hardware and an open-source software stack reduces deployment and
+licensing costs compared with research-grade sensing platforms, although
+labelled data collection remains the main practical expense. Socially, the
+system enables privacy-preserving human monitoring by processing WiFi CSI
+without capturing images, audio, or other identifying information. This makes
+it suitable for privacy-sensitive environments such as bedrooms and bathrooms,
+where cameras may not be acceptable. Its device-free operation also eliminates
+the need for users to wear dedicated monitoring devices
+\cite{lara2013survey, who2021falls}. However, real-world deployment should
+require informed consent, and the system should be presented as an activity
+recognition system rather than an individual identification system.
+
+\section{Novelty of Work}
+\label{sec:novelty}
+
+The novelty of this project lies in methodology and practical measurement rather than just building another neural network:
+
+\noindent 1. A mathematically validated testing protocol. We proved that standard evaluation methods in this field falsely inflate accuracy by over 50\% due to data leakage. We implemented a strict, grouped evaluation method and proved it works by testing it against intentionally meaningless data.
+
+\noindent 2. Proving existing models cannot be reused. We ran control tests using pure Gaussian noise and mathematically proved that publicly available pretrained CSI models fail completely when moved to a new environment. This provides a documented negative result that prevents future researchers from wasting time on false transfers.
+
+\noindent 3. Automatic CSI layout detection. Different ESP32 firmware versions secretly shuffle the order of the CSI subcarriers. We built a system that automatically detects and corrects the layout on the fly, making the tool immune to silent data corruption.
+
+\noindent 4. Defining the true limits of a \$5 sensor. Instead of reporting a single misleading accuracy number, we explicitly measured what a single-antenna ESP32 can and cannot do: it excels at gross whole-body motion (80--100\% recall) but fails at small postural changes (20--40\% recall). This establishes a realistic ceiling for real-world commodity deployments.
+
+\clearpage
+%=======================================================================
+%  (inlined from chapters/ch2_requirement_analysis.tex)
+%=======================================================================
+%========================= CHAPTER 2 ===================================
+\chapter{Requirement Analysis}
+\label{ch:requirements}
+
+\section{Literature Survey}
+\label{sec:literature-survey}
+
+\subsection{Theory Associated With Problem Area}
+\label{subsec:theory}
+
+An OFDM receiver estimates one complex coefficient per subcarrier. That vector
+is the CSI, whose $k$th element is $H_k=\sum_p a_p e^{-j2\pi f_k\tau_p}$
+summed over propagation paths of attenuation $a_p$ and delay $\tau_p$. A 20~MHz
+IEEE~802.11 channel carries 64 subcarriers, 48 of them data-bearing
+\cite{ieee80211-2020}. This project uses their amplitude and discards phase,
+which the ESP32 does not calibrate \cite{abuhoureyah2024wifi}. Reflections from
+a moving body have time-varying delays $\tau_p(t)$, so $H_k$ varies while both
+radios remain stationary, and the modulation scales with the size and speed of
+the reflector \cite{wang2015understanding, ma2019wifisensing}. The useful
+signal is therefore a temporal pattern rather than any instantaneous value, and
+at 22~Hz a 64-frame window spans about three seconds.
+
+Doppler resolution bounds what that pattern can contain. Sampling at $f_s$
+resolves shifts within $\pm f_s/2$, and a radial velocity $v$ at carrier $f_c$
+produces a shift of $2vf_c/c$. Inverting gives the maximum unambiguous velocity
+\begin{equation}
+  v_{\max}=\frac{f_s\,c}{4f_c},
+  \label{eq:vmax}
+\end{equation}
+which at 22~Hz and 2.437~GHz yields 0.68~m/s. Normal walking speed of about
+1.3~m/s therefore exceeds the unambiguous limit by a factor of two, so walking
+already aliases on this platform and running aliases severely. Equation~\eqref{eq:vmax} is a governing platform constraint and
+explains the transfer failure of Section~\ref{sec:existing-systems}.
+
+Conditioning follows the reference chain. Impulsive outliers from gain control
+defeat linear filters, because one extreme sample propagates across the whole
+filter support, so the Hampel filter substitutes the local median beyond a
+threshold in median absolute deviations \cite{hampel1974influence}.
+Soft-thresholding a Daubechies-4 wavelet decomposition then removes residual
+broadband noise \cite{donoho1995denoising, daubechies1992ten} while retaining
+transients such as a footstep. The reference model is an LSTM over the window
+sequence \cite{hochreiter1997long} and the comparison model is a random forest
+\cite{breiman2001random}, which trades representation learning for far lower
+sample complexity.
+
+\subsection{Existing Systems and Solutions}
+\label{sec:existing-systems}
+
+WiFi sensing became practical when CSI extraction was released for the
+Intel~5300 NIC \cite{halperin2011tool}. Systems built on that platform
+established the field, covering gesture recognition \cite{pu2013wisee},
+activity identification \cite{wang2014eeyes}, a CSI-to-speed model
+\cite{wang2015understanding} and through-wall tracking
+\cite{adib2013seethrough}. Nexmon extended extraction to Broadcom chipsets
+\cite{gringoli2019nexmon}, and later work added attention
+\cite{chen2019attention}, recurrent convolutional models
+\cite{zou2018deepsense}, domain adaptation \cite{jiang2018towards}, an
+orientation-invariant velocity profile requiring multiple links
+\cite{zheng2019widar} and a common benchmark library \cite{yang2023sensefi}.
+All supply capabilities the ESP32 lacks, so their results bound what is
+achievable rather than predict it. Work on inexpensive hardware is sparser and
+addresses presence or motion rather than multi-class recognition
+\cite{atif2020wiesp, hernandez2020lightweight, hernandez2023edge,
+forbes2020raspberry}. Table~\ref{tab:litsurvey} sets out each entry with its
+platform and finding.
+
+\noindent The reference method. Abuhoureyah et~al.\
+\cite{abuhoureyah2024wifi} report 97.5\% across seven activities using an LSTM
+over outlier rejection, smoothing and wavelet denoising. This project
+implements that chain and that classifier but does not reproduce the accuracy,
+because the hardware differs in exactly the respect that produces the headline
+capability, and the paper states its model is location-bound.
+
+\noindent Pretrained model investigation, a negative result. We
+investigated three candidate sources of weights. A model distributed as a
+pretrained CSI LSTM proved to be a two-layer perceptron of 9{,}280 parameters
+with no recurrence and no activity head. Its presence head carries a bias of
+$+8.188$ against an $L_2$-normalised embedding of weight norm $3.668$, bounding
+the output probability to $[0.989, 0.99999]$, so absence is unreachable. A
+second candidate shipped no weights and expects 468 input dimensions against
+the 48 available. Only SHARP and SHARPax ship usable weights
+\cite{meneghello2023sharp}, and we tested both with pure Gaussian noise as a
+control input (Table~\ref{tab:transfer}). The control is what makes the finding
+conclusive, because a confident output on real CSI alone could be mistaken for
+successful transfer.
+
+\begin{table}[htbp]
+\centering
+\caption{Pretrained transfer test and the acquisition-regime mismatch explaining it. Both models classify noise identically to real CSI.}
+\label{tab:transfer}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}L{1.55in}XX@{}}
+\toprule
+\textbf{Factor} & \textbf{SHARP / SHARPax} & \textbf{This project} \\
+\midrule
+Prediction on real CSI & ``Empty'' / ``Running'', 100.00\% & --- \\
+Prediction on Gaussian noise & ``Empty'' / ``Running'', 100.00\% & --- \\
+Real-vs-noise logit correlation & $r=+0.9811$ / $+0.9510$ & --- \\
+\midrule
+Sample rate & 167~Hz / 133~Hz & $\approx$22~Hz \\
+Carrier frequency & 5.0 / 5.785~GHz & 2.437~GHz \\
+Doppler span observed & $\pm83$~Hz & $\pm11$~Hz \\
+Max.\ unambiguous velocity & 1.7--2.5~m/s & 0.68~m/s \\
+Phase and antennas & Three-stage sanitisation, multiple & Uncalibrated and unused, one \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent The usable external resource. One public dataset does consume
+directly. ESP-Fi HAR was recorded on commodity ESP32 hardware, is
+amplitude-only, and supplies matrices of shape $(950,52)$ across seven
+activities and four environments in 560 files, together with an official
+session-disjoint split. Its 52 subcarriers
+comprise 48 data and 4 pilot bins, consistent with the structure recovered by
+this project's layout detection, and it provides the external benchmark of
+Section~\ref{sec:results-benchmark}.
+
+\subsection{Research Findings for Existing Literature}
+\label{subsec:lit-table}
+
+Table~\ref{tab:litsurvey} records the literature reviewed and attributes each
+entry to the team member responsible for that reading area. The five areas were
+partitioned for complementary coverage. They are sensing fundamentals and
+propagation, deep learning architectures for CSI, commodity and embedded
+platforms, signal processing and denoising, and finally datasets, benchmarks
+and evaluation methodology.
+
+\begin{table}[htbp]
+\centering
+\caption{Literature survey, attributed by team member.}
+\label{tab:litsurvey}
+\begingroup
+\setlength{\tabcolsep}{2pt}
+\fontsize{9}{10.5}\selectfont
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|C{0.26in}|L{0.56in}|L{0.62in}|L{1.42in}|L{0.74in}|L{1.75in}|C{0.48in}|}
+\hline
+\textbf{S. No.} & \textbf{Roll Number} & \textbf{Name} & \textbf{Paper Title} &
+\textbf{Tools/ Technology} & \textbf{Findings} & \textbf{Citation} \\
+\hline
+1 & \multirow{4}{0.56in}{\rule{0pt}{1cm}\memberAroll} & \multirow{4}{0.62in}{\memberAname}
+  & Tool Release: Gathering 802.11n Traces with Channel State Information
+  & Intel 5300 NIC, Linux driver
+  & First widely available CSI tool. NIC now discontinued
+  & \cite{halperin2011tool} \\
+\cline{1-1}\cline{4-7}
+2 & & & From RSSI to CSI: Indoor Localization via Channel Response
+  & Survey
+  & Motivates subcarrier-level sensing over RSSI
+  & \cite{yang2013rssi} \\
+\cline{1-1}\cline{4-7}
+3 & & & WiFi Sensing with Channel State Information: A Survey
+  & Survey
+  & Taxonomy of applications and processing stages
+  & \cite{ma2019wifisensing} \\
+\cline{1-1}\cline{4-7}
+4 & & & Understanding and Modeling of WiFi Signal Based Human Activity Recognition
+  & Intel 5300, CSI-speed model
+  & Links CSI variation to body movement speed
+  & \cite{wang2015understanding} \\
+\hline
+5 & \multirow{4}{0.56in}{\rule{0pt}{1cm}\memberBroll} & \multirow{4}{0.62in}{\memberBname}
+  & WiFi-Based Human Activity Recognition Through Wall Using Deep Learning
+  & LSTM, Nexmon, ALFA AWUS1900
+  & Reference method. 97.5\% on 7 classes, 4 antennas, location-bound
+  & \cite{abuhoureyah2024wifi} \\
+\cline{1-1}\cline{4-7}
+6 & & & A Survey on Behavior Recognition Using WiFi Channel State Information
+  & LSTM, Intel 5300
+  & Widely reused CSI HAR dataset and LSTM baseline
+  & \cite{yousefi2017survey} \\
+\cline{1-1}\cline{4-7}
+7 & & & Long Short-Term Memory
+  & Recurrent networks
+  & Gated cell state. Basis of the reference model
+  & \cite{hochreiter1997long} \\
+\cline{1-1}\cline{4-7}
+8 & & & Random Forests
+  & Ensemble decision trees
+  & Low sample complexity. Adopted as comparison model
+  & \cite{breiman2001random} \\
+\hline
+9 & \multirow{4}{0.56in}{\rule{0pt}{1cm}\memberCroll} & \multirow{4}{0.62in}{\memberCname}
+  & Free Your CSI: A CSI Extraction Platform for Modern Wi-Fi Chipsets
+  & Nexmon, Broadcom
+  & Commodity chipsets, but requires firmware patching
+  & \cite{gringoli2019nexmon} \\
+\cline{1-1}\cline{4-7}
+10 & & & Lightweight and Standalone IoT Based WiFi Sensing for Active Repositioning
+  & ESP32
+  & Standalone ESP32 sensing, coarse motion only
+  & \cite{hernandez2020lightweight} \\
+\cline{1-1}\cline{4-7}
+11 & & & Wi-ESP: A Tool for CSI-Based Device-Free Wi-Fi Sensing
+  & ESP32, ESP-IDF
+  & ESP32 collection tooling, no recognition results
+  & \cite{atif2020wiesp} \\
+\cline{1-1}\cline{4-7}
+12 & & & SHARP: Environment and Person Independent Activity Recognition
+  & Doppler front-end, Keras
+  & One of two systems shipping weights. Non-transferable at 22~Hz
+  & \cite{meneghello2023sharp} \\
+\hline
+13 & \multirow{4}{0.56in}{\rule{0pt}{1cm}\memberDroll} & \multirow{4}{0.62in}{\memberDname}
+  & The Influence Curve and Its Role in Robust Estimation
+  & Robust statistics
+  & Basis of the Hampel filter, high breakdown point
+  & \cite{hampel1974influence} \\
+\cline{1-1}\cline{4-7}
+14 & & & De-noising by Soft-Thresholding
+  & Wavelet thresholding
+  & Near-optimal denoising with transient preservation
+  & \cite{donoho1995denoising} \\
+\cline{1-1}\cline{4-7}
+15 & & & Ten Lectures on Wavelets
+  & Daubechies wavelets
+  & Theory of the db4 basis used here
+  & \cite{daubechies1992ten} \\
+\cline{1-1}\cline{4-7}
+16 & & & PyWavelets: A Python Package for Wavelet Analysis
+  & PyWavelets
+  & Implementation of the wavelet transform stage
+  & \cite{lee2019pywavelets} \\
+\hline
+17 & \multirow{4}{0.56in}{\rule{0pt}{1cm}\memberEroll} & \multirow{4}{0.62in}{\memberEname}
+  & A CSI Dataset for Wireless Human Sensing on 80 MHz Wi-Fi Channels
+  & Dataset, 80~MHz
+  & Benchmark reference. Documents metadata most datasets omit
+  & \cite{meneghello2023dataset} \\
+\cline{1-1}\cline{4-7}
+18 & & & Leakage in Data Mining: Formulation, Detection, and Avoidance
+  & Evaluation methodology
+  & Formalises leakage. Explains the 100\% vs.\ 48.7\% gap
+  & \cite{kaufman2012leakage} \\
+\cline{1-1}\cline{4-7}
+19 & & & Cross-Validation Strategies for Data with Temporal or Spatial Structure
+  & Grouped CV
+  & Grouped CV is correct for correlated samples
+  & \cite{roberts2017crossvalidation} \\
+\cline{1-1}\cline{4-7}
+20 & & & RT-Fall: A Real-Time and Contactless Fall Detection System
+  & Intel 5300, phase
+  & Fall detection as the principal application driver
+  & \cite{wang2017rtfall} \\
+\hline
+\end{tabular}
+\endgroup
+\end{table}
+
+\subsection{Problem Identified}
+\label{subsec:problem-identified}
+
+The literature establishes that CSI carries sufficient information for activity
+recognition and that deep sequence models can extract it. It does not establish
+what remains extractable when the receiver has one antenna, uncalibrated phase
+and a frame rate an order of magnitude below those platforms. Three
+deficiencies follow. There is no transferable starting point, because
+pretrained weights either do not exist or do not survive the change of
+acquisition regime. There is no reliable basis for comparing published
+numbers, because splitting strategy is frequently unstated and, where naive,
+inflates accuracy by the 51.3 percentage points measured here. There is
+no characterisation of the commodity performance ceiling, which leaves
+practitioners no principled basis for scoping a deployment. This project
+addresses all three.
+
+\subsection{Survey of Tools and Technologies Used}
+\label{sec:tools-survey}
+
+Table~\ref{tab:software} gives the platform and the two pinned Python
+environments. The environment split is a packaging constraint rather than a
+design preference, because PyTorch publishes no wheels for Python~3.14 and the
+LSTM must therefore run under 3.12. The \texttt{lstm\_env} environment is a
+superset able to execute the entire stack. Versions are pinned exactly so that
+reported results remain reproducible.
+
+\begin{table}[htbp]
+\centering
+\caption{Hardware, firmware and software environment.}
+\label{tab:software}
+\tablefont
+
+\begin{tabularx}{\textwidth}{@{}p{2.3in}X@{}}
+\toprule
+\textbf{Component / package} & \textbf{Version / configuration} \\
+\midrule
+
+\multicolumn{2}{@{}l}{\textit{Hardware and firmware}} \\
+
+Microcontroller
+& ESP32 with integrated 2.4~GHz WiFi transceiver \\
+
+USB--serial bridge
+& CH9102 / CH343 (VID \texttt{0x1a86}, PID \texttt{0x55d4}) \\
+
+Firmware
+& ESP32-CSI-Tool, \texttt{passive} build (\texttt{role=PASSIVE}) \\
+
+Signal mode / channel
+& \texttt{sig\_mode=0} (legacy non-HT), \texttt{cwb=0} (20~MHz), channel 6 (2.437~GHz) \\
+
+Measured rate / RSSI
+& 22--24 frames/s, $\approx -47$~dBm, 128 values $\rightarrow$ 64 LLTF subcarriers \\
+
+\midrule
+\multicolumn{2}{@{}l}{\textit{Software environment}} \\
+
+Python
+& 3.14.2 (\texttt{csi\_env}), 3.12.7 (\texttt{lstm\_env}) \\
+
+NumPy \cite{harris2020numpy}
+& 2.4.2 (\texttt{csi\_env}), 2.5.2 (\texttt{lstm\_env}) \\
+
+SciPy \cite{virtanen2020scipy}
+& 1.18.0 \\
+
+PyWavelets \cite{lee2019pywavelets}
+& 1.9.0 \\
+
+scikit-learn \cite{pedregosa2011scikit}
+& 1.9.0 \\
+
+matplotlib \cite{hunter2007matplotlib}
+& 3.10.8 (\texttt{csi\_env}), 3.11.1 (\texttt{lstm\_env}) \\
+
+joblib
+& 1.5.3 \\
+
+pyserial
+& 3.5 \\
+
+PyTorch \cite{paszke2019pytorch}
+& 2.13.0 (MPS), \texttt{lstm\_env} only \\
+
+TensorFlow
+& 2.21.0, \texttt{lstm\_env} only \\
+
+Keras
+& 3.15.1, \texttt{lstm\_env} only \\
+
+h5py
+& 3.14.0, \texttt{lstm\_env} only \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Software Requirement Specification}
+\label{sec:srs}
+
+\subsection{Introduction}
+
+\subsubsection{Purpose}
+This specification defines the functional and non-functional requirements of a
+WiFi CSI-based presence and activity recognition system built on a single
+commodity ESP32, covering acquisition, preprocessing, model training,
+evaluation and live inference, and stating the conditions under which the
+system's outputs are valid.
+
+\subsubsection{Intended Audience and Reading Suggestions}
+Evaluators should read Chapter~\ref{ch:introduction} for scope and objectives,
+Section~\ref{sec:results-benchmark} for results and Chapter~\ref{ch:conclusions}
+for outcomes. Developers should read Section~\ref{sec:proposed-solution} and
+Chapter~\ref{ch:design}. Researchers reproducing the results should read
+Section~\ref{sec:tools-survey} for the pinned environments and
+Section~\ref{sec:validation-protocol} for the protocol.
+
+\subsubsection{Project Scope}
+The scope is that of Section~\ref{sec:problem-definition}, namely presence
+detection and three-class activity recognition in a single room from a single
+ESP32, with every reported accuracy obtained under grouped validation and
+quoted against its majority-class baseline.
+
+\subsection{Overall Description}
+
+\subsubsection{Product Perspective}
+The system is self-contained. A hardware acquisition tier feeds a processing
+and inference tier of Python modules on a host computer, which feeds a
+presentation tier realised as the live display. It forms no part of a larger
+system and has no external service dependencies. All processing is local and no
+data leaves the host. Section~\ref{sec:system-architecture} gives the
+architecture.
+
+\subsubsection{Product Features}
+
+Table~\ref{tab:functional} lists the functional requirements.
+
+\begin{table}[htbp]
+\centering
+\caption{Functional requirements.}
+\label{tab:functional}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}p{0.5in}L{1.5in}X@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Description} \\
+\midrule
+FR-1 & Acquisition and transmitter selection & Parse \texttt{CSI\_DATA} lines in real time rejecting malformed rows by token count. Filter to the dominant MAC address, pinnable explicitly \\
+FR-2 & Layout detection and reduction & Infer subcarrier ordering at runtime and reduce each frame to 48 data subcarriers \\
+FR-3 & Denoising and windowing & Apply Hampel, Hamming FIR and db4 wavelet stages, then emit overlapping $64\times48$ windows \\
+FR-4 & Presence detection & Calibrate a motion-energy baseline over 15~s and report presence with hysteresis \\
+FR-5 & Activity classification & Classify each window into one of three activity classes \\
+FR-6 & Recording and training & Capture labelled takes. Train with grouped validation holding out whole takes, reporting honest and naive accuracy for contrast \\
+FR-7 & Benchmark harness & Evaluate on ESP-Fi HAR under its session-disjoint split \\
+FR-8 & Live display and fallbacks & Present presence, activity, motion trace and CSI waterfall. Replay a recorded or synthetic take through the identical path \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{External Interface Requirements}
+
+\subsubsection{User Interfaces}
+\label{subsec:user-interfaces}
+Two interfaces are provided. The command line exposes every module,
+with arguments for port, MAC address, duration, label, model path, calibration
+parameters and replay source. The live display
+(Section~\ref{sec:ui-design}) presents the presence state prominently, the
+activity label with its confidence, a scrolling motion-energy trace and a CSI
+waterfall of amplitude across subcarriers over time. The display is identical
+in live and replay modes, which is what makes the replay path usable as a
+demonstration fallback.
+
+\subsubsection{Hardware Interfaces}
+The ESP32 connects over USB, presenting as a serial device through a CH9102 or
+CH343 bridge. Communication is unidirectional, in that the host reads newline-delimited
+ASCII records and issues no commands. Each record carries a header of MAC
+address, RSSI, signal mode, bandwidth, channel and a declared length, followed
+by comma-separated signed bytes. The declared length field is not used, for the
+reason given in Section~\ref{subsec:findings}.
+
+\subsubsection{Software Interfaces}
+The firmware sends newline-delimited ASCII over serial. Recordings are CSV
+files, one per labelled take, named by label and timestamp. Models are
+\texttt{joblib} archives for the random forest and PyTorch state dictionaries
+for the LSTM. External datasets arrive as MATLAB \texttt{.mat} files containing
+\texttt{CSIamp} arrays for ESP-Fi HAR ingestion.
+
+\subsection{Other Non-functional Requirements}
+
+\subsubsection{Performance Requirements}
+
+Table~\ref{tab:performance} states each performance requirement against its
+measured value.
+
+\begin{table}[htbp]
+\centering
+\caption{Performance requirements and measured values.}
+\label{tab:performance}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}p{0.5in}Xp{1.5in}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Measured} \\
+\midrule
+NFR-P1 & Sustain the incoming CSI frame rate without loss & 22.2~Hz, 471 frames in 20~s \\
+NFR-P2 & Reject malformed rows without interrupting the stream & 4 of 475 rows rejected \\
+NFR-P3 & Complete presence calibration within 20~s & 15~s \\
+NFR-P4 & Train the benchmark model in under 5 minutes & 19~s on the full ESP-Fi dataset \\
+NFR-P5 & Decide at least once per window and detect layout within a minute & $\approx$3~s per window, $\approx$60 frames \\
+NFR-P6 & Per-window inference latency and display refresh rate & RF inference $<$ 10~ms, display refreshed at 10~Hz against a 22~Hz stream \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Safety Requirements}
+The ESP32 operates as a passive receiver. It transmits nothing and therefore
+adds no radio-frequency exposure beyond the WiFi infrastructure already
+present. It draws power from the USB bus at 5~V, dissipates well under one
+watt, and has neither a mains connection nor an exposed conductor at hazardous
+potential. It requires no contact with the subject, which eliminates the
+skin-contact and battery hazards associated with wearables. Loss of the serial
+link, absence of frames and failure of layout detection each produce an
+explicit diagnostic error rather than silent misclassification. The system is a
+prototype and is not certified for medical, clinical or life-safety
+use, a limitation repeated in Section~\ref{sec:conclusions}.
+
+\subsubsection{Security Requirements}
+Passive CSI capture raises genuine privacy considerations, which the system
+addresses explicitly. MAC addresses are personally identifying network
+metadata, so the parser reads them only to select a transmitter, never sends
+them off the host, and anonymises them in any capture committed to the
+repository. No payload is decoded, because the system reads only the channel
+estimate derived from the LLTF preamble. All processing is local and no data is
+transmitted to any external party. Recordings store CSI amplitude and a class
+label only, so the privacy advantage over camera-based monitoring is structural
+rather than policy-based. All labelled takes are recorded with the informed
+consent of the participants, who are members of the project team. Because the
+system can detect presence without the subject's awareness, any deployment
+beyond this prototype must obtain the informed consent of monitored occupants.
+
+
+\section{Cost Analysis}
+\label{sec:cost-analysis}
+
+The project was developed using low-cost commodity sensing hardware together
+with existing computing infrastructure. The major expenses include multiple
+ESP32 boards for experimentation, a dedicated WiFi router, a 24 GHz mmWave
+radar module for comparative sensing experiments, and supporting development
+tools.
+
+\subsection{Project Cost}
+
+Table~\ref{tab:cost} gives the bill of materials.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimated project bill of materials.}
+\label{tab:cost}
+\tablefont
+
+\begin{tabularx}{\textwidth}{@{}X p{0.9in} p{1.15in}@{}}
+\toprule
+\textbf{Item} & \textbf{Quantity} & \textbf{Approx.\ Cost (INR)} \\
+\midrule
+
+ESP32 development boards with USB--serial interface
+& 4 & 2,500 \\
+
+Dedicated WiFi router / access point
+& 1 & 3,000 \\
+
+24 GHz mmWave radar sensing module
+& 1 & 1,500 \\
+
+USB data cables, jumper wires and connectors
+& --- & 500 \\
+
+Power adapters and electronic accessories
+& --- & 500 \\
+
+Software development tools
+& --- & 2,000 \\
+
+\midrule
+
+\textbf{Estimated Total Project Cost}
+& &
+\textbf{$\approx$10,000} \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The total estimated expenditure for the complete experimental setup is
+approximately  Rs. 10,000. The laptop used for development and
+model training was already available and is therefore not included as an
+additional project expense.
+
+
+\subsection{Cost Distribution and Economic Feasibility}
+
+A major advantage of the proposed system is that the sensing hardware remains
+relatively inexpensive. The four ESP32 boards and the WiFi router together form
+the primary WiFi-CSI acquisition infrastructure, while the mmWave radar module
+provides an additional sensing platform for experimentation and comparison.
+
+Most of the signal-processing and machine-learning software stack is
+open-source and therefore introduces no licensing cost. The primary software
+expense arises from proprietary software for debugging and deployment.
+
+The system relies on commodity WiFi
+hardware rather than specialised research-grade CSI acquisition platforms.
+Consequently, the overall prototype can be developed for approximately
+Rs 10,000 making it economically feasible for academic experimentation and further prototype development.
+
+\section{Risk Analysis}
+\label{sec:risk-analysis}
+
+Table~\ref{tab:risks} is the risk register. Most entries are not hypothetical.
+They were encountered during development, and the mitigation column records
+what was actually implemented in response.
+
+\begin{table}[htbp]
+\centering
+\caption{Risk register. Likelihood and impact are rated Low / Medium / High.}
+\label{tab:risks}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}p{0.32in}L{1.35in}p{0.52in}p{0.52in}X@{}}
+\toprule
+\textbf{ID} & \textbf{Risk} & \textbf{Lik.} & \textbf{Imp.} & \textbf{Mitigation} \\
+\midrule
+R-1 & Activity model fails to transfer to the evaluation room & High & High & Re-record two 30~s takes per class and retrain ($\approx$15 min). Fall back to presence-only \\
+R-2 & Demonstration locks onto a different transmitter & High & Medium & Pin the MAC explicitly. Observed to change between runs \\
+R-3 & No CSI frames received, or hardware fails & Medium & High & Reset the board, verify the port, replay a recorded take \\
+R-4 & Presence threshold never triggers, or sticks on & Medium & Medium & Entry $3\sigma$, exit $2\sigma$ calibrated on this board. The $6\sigma$ default put the threshold at 0.366 against an ambient floor of 0.139. Hysteresis prevents boundary flicker \\
+R-5 & Watchdog lines corrupt rows, or frame rate too low & High & Low & Token-count validation rejects malformed rows, 4 of 475 \\
+R-7 & Overfitting to few takes, or a model that reports high accuracy having learned nothing & High & High & Grouped leave-one-take-out with the baseline reported alongside, plus a negative control validating the protocol \\
+R-8 & No labelled recordings collected in time & Medium & High &  ESP-Fi gives an external result \\
+R-9 & Python environment incompatibility & Low & Medium & Two pinned environments, suite passes in both \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+%=======================================================================
+%  (inlined from chapters/ch3_methodology.tex)
+%=======================================================================
+%========================= CHAPTER 3 ===================================
+\chapter{Methodology Adopted}
+\label{ch:methodology}
+
+\section{Investigative Techniques}
+\label{sec:investigative}
+
+This project is primarily experimental, with a comparative component and a preparatory descriptive stage (Table~\ref{tab:investigative}). To ensure scientific rigor, we state hypotheses in advance, manipulate and measure variables, and use controls to interpret the results. This approach distinguishes a true experiment from a simple demonstration.
+
+\begin{table}[htbp]
+\centering
+\caption{Investigative techniques employed, with their role in the project.}
+\label{tab:investigative}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}L{0.95in}L{1.3in}X@{}}
+\toprule
+\textbf{Technique} & \textbf{Where used} & \textbf{Purpose} \\
+\midrule
+Descriptive & Platform characterisation & Establish measured, not assumed, hardware behaviour before designing around it \\
+Experimental & Training, validation, transfer testing & Test stated hypotheses with controls and named variables \\
+Comparative & RF vs.\ LSTM, leaky vs.\ grouped splitting, real CSI vs.\ noise, two layout hypotheses & Isolate one variable while holding the rest constant \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Control 1, the negative control on labels. One continuous
+recording of an unchanging scene was divided into four segments and labelled
+arbitrarily, so the labels are uninformative by construction and any correct
+evaluation must report chance. The independent variable is the splitting
+strategy and the control is the labels themselves. The random split returned
+100.0\% and the grouped split 48.7\% against a 59.0\% baseline, establishing
+the naive protocol invalid and the grouped protocol sound.
+
+\noindent Control 2, the positive control on separability. A protocol
+that always reported chance would also pass a negative control, so we built a
+complement from synthetic recordings whose classes differ by construction. The
+random forest reported high accuracy there, confirming the grouped protocol is
+not merely pessimistic. This dataset serves as a self-test and its accuracy is
+never quoted as a result.
+
+\noindent Control 3, the noise control on transfer. Both pretrained
+candidates were evaluated on real captures and on pure Gaussian noise through
+an identical front-end, giving logit correlations of $r=+0.9811$ and $r=+0.9510$
+(Table~\ref{tab:transfer}). Without the control, confident predictions on real
+CSI could have been mistaken for successful transfer, as they have been
+elsewhere.
+
+\subsection{Justification of the comparative and descriptive components}
+
+Four comparisons were designed to hold all variables constant except one: architecture, validation protocol, input, and subcarrier layout hypothesis. Before any model training, we characterized the platform to ensure our assumptions were empirically grounded. This combined descriptive and comparative approach prevents data leakage and ensures that our results reflect true learning rather than memorization.
+
+\section{Proposed Solution}
+\label{sec:proposed-solution}
+
+\subsection{Three platform findings that determined the design}
+\label{subsec:findings}
+
+\noindent Finding 1. Subcarrier layout is not fixed across firmware
+builds. Two orderings of the 64 LLTF bins occur in practice
+(Table~\ref{tab:layouts}), distinguished by identifying the bins whose mean
+amplitude over a capture is consistently null. Both resolve to exactly
+$48+4+12=64$, matching the 20~MHz OFDM structure \cite{ieee80211-2020}, and
+that arithmetic is the correctness criterion separating a correct mapping from
+a merely plausible one. Hard-coding either ordering would discard 48 real
+subcarriers while retaining the nulls, and would do so silently because the
+pipeline would still emit output of the correct shape. The implemented solution
+infers the layout at runtime by scoring both hypotheses on the fraction of
+expected guard bins that are null and requiring a margin between them. An
+initial version using a fixed match count failed on one test fixture because
+outer guard bins carry spectral leakage on some hardware. We fixed it by
+changing the scoring rule rather than by relaxing the threshold, since relaxing
+the threshold would have concealed the defect rather than removed it.
+
+\begin{table}[htbp]
+\centering
+\caption{Observed subcarrier layouts. Both resolve to the IEEE 802.11 20~MHz structure.}
+\label{tab:layouts}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}p{0.75in}p{1.05in}p{1.15in}p{1.0in}X@{}}
+\toprule
+\textbf{Layout} & \textbf{Position 0} & \textbf{Null guard bins} & \textbf{Pilot bins} & \textbf{Data bins} \\
+\midrule
+\texttt{fft} & Subcarrier 0 (DC) & 27--37 (11 bins) & 7, 21, 43, 57 & 48 \\
+\texttt{shifted} & Subcarrier $-32$ & 1--5, 59--63 & 11, 25, 39, 53 & 48 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Finding 2. The declared length field cannot be trusted. With
+the LLTF-only option enabled the firmware prints a \texttt{data->len} of
+typically 384 while emitting only 128 values, so any parser sizing its buffer
+from the header would misread every frame. The implemented parser determines
+array length from the actual token count.
+
+\noindent Finding 3. Transmitter filtering is mandatory. In a
+20-second capture 471 frames were parsed but only 278 came from the dominant
+transmitter. Three distinct MAC addresses were observed across sessions and
+which one is busiest varies between runs. CSI from different transmitters
+describes entirely different radio channels, so an unfiltered series
+interleaves unrelated measurements and every downstream temporal filter
+operates on that mixture. Frames are therefore filtered to a single MAC
+address, which may be pinned explicitly for demonstration reliability.
+
+\subsection{The processing chain}
+
+Figure~\ref{fig:pipeline} shows the implemented chain. Each stage exists for a
+measured reason.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{figures/fig01.pdf}{%
+  \includegraphics[max width=\textwidth]{figures/fig01.pdf}%
+}{%
+\begin{tikzpicture}[
+  node distance=6mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize,
+              minimum height=8mm, text width=27mm, fill=blue!5},
+  stage/.style={draw, rounded corners=2pt, align=center, font=\footnotesize,
+              minimum height=8mm, text width=27mm, fill=green!8},
+  fin/.style={draw, rounded corners=2pt, align=center, font=\footnotesize,
+              minimum height=8mm, text width=27mm, fill=orange!12},
+  ar/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box] (parse) {Parse \texttt{CSI\_DATA}\\validate token count};
+\node[box, below=of parse] (mac) {Select single\\transmitter (MAC)};
+\node[box, below=of mac] (layout) {Detect subcarrier\\layout};
+\node[box, below=of layout] (drop) {Drop null + pilot\\$64 \rightarrow 48$ bins};
+
+\node[stage, right=22mm of parse] (hampel) {Hampel filter\\(MAD, $3\sigma$)};
+\node[stage, below=of hampel] (fir) {Hamming FIR\\smoothing};
+\node[stage, below=of fir] (wave) {Wavelet denoise\\(db4, soft threshold)};
+\node[stage, below=of wave] (win) {Sliding windows\\$64 \times 48$};
+
+\node[fin, right=22mm of hampel] (feat) {19 scale-invariant\\window features};
+\node[fin, below=of feat] (rf) {Random forest\\(demonstration model)};
+\node[fin, below=of rf] (lstm) {LSTM\\(reference model)};
+\node[fin, below=of lstm] (pres) {Presence detector\\(calibrated threshold)};
+
+\draw[ar] (parse) -- (mac);
+\draw[ar] (mac) -- (layout);
+\draw[ar] (layout) -- (drop);
+\draw[ar] (drop.east) -- ++(6mm,0) |- (hampel.west);
+\draw[ar] (hampel) -- (fir);
+\draw[ar] (fir) -- (wave);
+\draw[ar] (wave) -- (win);
+\draw[ar] (win.east) -- ++(6mm,0) |- (feat.west);
+\draw[ar] (feat) -- (rf);
+\draw[ar] (win.east) -- ++(6mm,0) |- (lstm.west);
+\draw[ar] (win.east) -- ++(6mm,0) |- (pres.west);
+
+\node[font=\scriptsize\itshape, above=1mm of parse] {Acquisition};
+\node[font=\scriptsize\itshape, above=1mm of hampel] {Conditioning};
+\node[font=\scriptsize\itshape, above=1mm of feat] {Inference};
+\end{tikzpicture}%
+}
+\caption{The implemented CSI processing chain, from serial line to classification. Amplitude only, with phase discarded.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Normalisation and presence detection}
+
+A conventional pipeline would z-score each subcarrier before classification.
+This one does not, because per-subcarrier z-scoring normalises away the
+variance magnitude, which is exactly what separates a still person from a
+walking one. The feature extractor and the LSTM apply their own gain-invariant
+normalisation internally instead. One rejected repository
+(Section~\ref{sec:existing-systems}) arrived at the same chain from entirely
+different hardware, and convergent design across platforms is evidence that the
+chain reflects properties of CSI rather than of one board.
+
+Presence is detected by a calibrated threshold on motion energy rather than by
+a trained classifier. A trained activity model is location-bound and fails on a
+change of room, whereas a threshold calibrated against the current ambient
+floor recovers in 15 seconds. Changing rooms is a certainty in both deployment
+and evaluation, so making the most frequently exercised capability the one that
+survives is the correct architectural trade. Calibration was measured rather
+than assumed. At the $6\sigma$ default the threshold sat at 0.3655 against a
+baseline of 0.1394 and never triggered. At $3\sigma$ it is 0.1909 against a
+baseline of 0.1571 and an ambient range of 0.129 to 0.188. An entry threshold
+of $3\sigma$ with an exit threshold of $2\sigma$ provides hysteresis that
+prevents state flicker.
+
+\subsection{The validation protocol}
+\label{sec:validation-protocol}
+
+Splits are made by take and never by window, so all windows from a single
+recording go to the same fold and no test window overlaps a training window.
+Both accuracies are computed and reported, with the naive figure retained as a
+diagnostic rather than as a result. On the negative control of
+Section~\ref{sec:investigative}, whose labels carry no information at all, the
+random window split reported 100.0\% for both models, while leave-one-take-out
+reported 48.7\% for the random forest and 16.7\% for the LSTM against a 59.0\%
+majority-class baseline. The naive protocol returns a perfect score on data
+containing no information whatsoever, and the grouped split correctly falls at
+or below baseline. This is the single most important methodological finding of
+the project. A reported accuracy from an unstated splitting strategy carries no
+information about generalisation.
+
+\subsection{Model selection and external benchmark}
+\label{sec:results-benchmark}
+
+On identical data under identical validation the two architectures diverge
+sharply. Under a random split both report 100.0\%. Under leave-one-take-out the
+random forest holds 100.0\% while the LSTM falls to 51.5\% against a 33.3\%
+baseline. This comparison runs on the positive-control dataset, whose
+classes are separable by construction, so the absolute figures are not results
+and are quoted as accuracy claims nowhere in this report. What it establishes
+is relative behaviour at this data volume. Sample complexity explains the
+divergence, since twelve takes yield roughly 960 windows and an LSTM of about
+50{,}000 recurrent parameters cannot estimate its weights from that quantity of
+correlated data. Its per-class recall shows the collapse, reaching 100\% on
+\texttt{empty} but 17.5\% on \texttt{walking}. We retain the LSTM regardless,
+because the project implements a specific paper and dropping its central
+architecture would misrepresent that implementation.
+
+The only accuracy figures quoted as results come from the ESP-Fi HAR dataset
+under its authors' session-disjoint split, which is leakage-free by
+construction. Per-window accuracy is 41.7\% and per-file accuracy, the authors'
+own setting, is 64.3\%, against a 14.3\% baseline for seven classes. Per-class
+recall separates exactly where the physics predicts. Gross whole-body motion
+separates well, with walking at 100\%, turning and falling at 90\% and running
+at 80\%, whereas postural motion does not, with jumping at 40\%, squatting at
+30\% and arm-waving at 20\%. A single antenna observing 20~MHz at a low frame
+rate resolves large path-length changes and not small ones. This is the honest
+performance ceiling for this class of hardware. The ESP-Fi distribution
+documents no sample rate, so band-power features assume a nominal 100~Hz.
+Those features are internally consistent but not physically calibrated, and
+every other feature used is rate-independent.
+
+\section{Work Breakdown Structure}
+\label{sec:wbs}
+
+\subsection{Decomposition}
+
+The project decomposes into six workable modules, each independently testable
+and each mapping to a distinct deliverable
+(Table~\ref{tab:allocation}). Figure~\ref{fig:timeline} places the phases
+against the semester schedule.
+
+
+
+\subsection{Allocation of work packages and milestones}
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/timeline.jpg}
+    \caption{Project timeline. Phases P1 to P10 against the semester schedule.}
+    \label{fig:timeline}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Proposed allocation of work packages, and project phase status at mid-semester evaluation.}
+\label{tab:allocation}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}L{1.3in}p{0.8in}X@{}}
+\toprule
+\textbf{Member} & \textbf{Work pkg.} & \textbf{Principal responsibility} \\
+\midrule
+\memberAname & WP1 & Serial acquisition, parsing, MAC selection, subcarrier layout detection \\
+\memberBname & WP4 & LSTM implementation, training pipeline, architecture comparison \\
+\memberCname & WP6 & Firmware configuration, live demonstration application, replay path \\
+\memberDname & WP2 & Denoising chain of Hampel, Hamming FIR and wavelet stages, plus windowing \\
+\memberEname & WP3, WP5 & Feature engineering, presence detector, validation protocol, benchmarking \\
+\midrule
+\textbf{Phase} & \textbf{Status} & \textbf{Activity} \\
+\midrule
+P1--P2 & Complete & Literature review and reference method selection. Hardware procurement, firmware flashing, platform characterisation \\
+P3--P4 & Complete & Parser, layout detection and denoising chain with test suite (31/31 pass). Feature engineering and presence detector with measured calibration \\
+P5--P6 & Complete & Random forest and LSTM implementation. Validation protocol design and negative-control verification \\
+P7--P8 & Complete & Pretrained transfer investigation (negative result). External benchmarking on ESP-Fi HAR \\
+P9 & Complete & Collection of labelled activity recordings on own hardware \\
+P10 & Planned & On-site retraining, live demonstration and final evaluation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Tools and Technology}
+\label{sec:tools-tech}
+
+The platform, firmware configuration and pinned environments are specified in
+Section~\ref{sec:tools-survey} and Table~\ref{tab:software}. They comprise an ESP32 running
+ESP32-CSI-Tool passive firmware, Python with NumPy \cite{harris2020numpy},
+SciPy \cite{virtanen2020scipy} and PyWavelets \cite{lee2019pywavelets} for
+signal processing, scikit-learn \cite{pedregosa2011scikit} for the random
+forest and grouped cross-validation, PyTorch \cite{paszke2019pytorch} for the
+LSTM, matplotlib \cite{hunter2007matplotlib} for visualisation and pyserial for
+acquisition, all in two exactly pinned virtual environments.
+
+\clearpage
+%=======================================================================
+%  (inlined from chapters/ch4_design.tex)
+%=======================================================================
+%========================= CHAPTER 4 ===================================
+\chapter{Design Specifications}
+\label{ch:design}
+
+\section{System Architecture}
+\label{sec:system-architecture}
+
+The system adopts a three-tier layered architecture
+(Figure~\ref{fig:architecture}). An acquisition tier in hardware and firmware
+feeds a processing and inference tier in Python on a host computer, which feeds
+a presentation tier realised as a local display. Each tier communicates with
+the next through a single narrow interface. We chose this over a
+service-oriented arrangement for three reasons. The data rate of 22 frames per
+second of 48 floats requires no distribution. Keeping all processing in one
+process eliminates a class of latency faults that would threaten a live
+demonstration. Confining data to the host makes privacy a property of the
+design rather than a configuration choice (Section~\ref{sec:srs}). The presence
+detector draws directly from the conditioning stage, because presence must
+remain available when no trained model is loaded and when a demonstration must
+be recovered in the fifteen seconds before presenting.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/system.png}
+    \caption{Three-tier system architecture. Solid arrows carry the live data path. Dashed arrows carry persisted artefacts. All processing is local to the host.}
+    \label{fig:architecture}
+\end{figure}
+
+
+\noindent An earlier design sketch specified
+the presentation tier as a browser-based dashboard served over a WebSocket
+connection. The architecture above reflects the system as implemented, in
+which the display is a local application sharing a process with the inference
+tier. Section~\ref{sec:future-work} records the web dashboard as future work.
+If a web front-end has since been implemented, Figure~\ref{fig:architecture}
+and Section~\ref{sec:ui-design} must be updated.
+
+\section{Design Level Diagrams}
+\label{sec:design-diagrams}
+
+\subsection{Use case diagram}
+
+Figure~\ref{fig:usecase} identifies two actors. The operator interacts with the
+system deliberately. The monitored occupant is a subject of sensing rather than
+a user, and that asymmetry gives rise to the consent requirement of
+Section~\ref{sec:srs}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{figures/fig06.pdf}{%
+  \includegraphics[max width=\textwidth]{figures/fig06.pdf}%
+}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  uc/.style={draw, ellipse, align=center, minimum width=32mm,
+             minimum height=7mm, inner sep=2pt, fill=blue!6},
+  act/.style={align=center, font=\footnotesize},
+  ln/.style={-}
+]
+\node[act] (op) at (0,-3.2) {\textbf{Operator}\\\scriptsize(project team)};
+\draw (0,-2.1) circle (3.2mm);
+\draw (0,-2.45) -- (0,-1.35);
+\draw (-0.42,-1.85) -- (0.42,-1.85);
+\draw (0,-1.35) -- (-0.3,-0.85);
+\draw (0,-1.35) -- (0.3,-0.85);
+
+\node[act] (occ) at (10.6,-3.2) {\textbf{Monitored occupant}\\\scriptsize(sensing subject)};
+\draw (10.6,-2.1) circle (3.2mm);
+\draw (10.6,-2.45) -- (10.6,-1.35);
+\draw (10.18,-1.85) -- (11.02,-1.85);
+\draw (10.6,-1.35) -- (10.3,-0.85);
+\draw (10.6,-1.35) -- (10.9,-0.85);
+
+\node[uc] (u1) at (5.3,-0.2)  {Capture labelled take};
+\node[uc] (u2) at (5.3,-1.25) {Train activity model};
+\node[uc] (u3) at (5.3,-2.3)  {Calibrate presence detector};
+\node[uc] (u4) at (5.3,-3.35) {Run live inference};
+\node[uc] (u5) at (5.3,-4.4)  {Replay recorded take};
+\node[uc] (u6) at (5.3,-5.45) {Benchmark on public dataset};
+\node[uc] (u7) at (5.3,-6.5)  {Inspect diagnostics};
+
+\foreach \u in {u1,u2,u3,u4,u5,u6,u7} \draw[ln] (op) -- (\u);
+\draw[ln] (occ) -- (u1);
+\draw[ln] (occ) -- (u4);
+
+\begin{scope}[on background layer]
+  \draw[rounded corners, gray!55] (2.9,0.45) rectangle (7.7,-7.0);
+\end{scope}
+\node[font=\scriptsize\itshape, anchor=north] at (5.3,0.9) {CSI HAR System};
+\end{tikzpicture}%
+}
+\caption{Use case diagram. The monitored occupant participates in sensing without operating the system, which is the basis of the consent requirement.}
+\label{fig:usecase}
+\end{figure}
+
+
+
+\subsubsection{Data flow diagram (Level 1)}
+\label{sec:dfd-level1}
+
+Figure~\ref{fig:dfd-level1} shows the decomposition of the processing tier
+into transformation processes and data stores.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[
+        width=0.85\textwidth,
+        keepaspectratio
+    ]{figures/fig07.pdf}
+    \caption{Level 1 data flow diagram of the processing tier.}
+    \label{fig:dfd-level1}
+\end{figure}
+
+
+% \begin{figure}[htbp]
+% \centering
+% \IfFileExists{figures/fig08.pdf}{%
+%   \includegraphics[width=\textwidth]{figures/fig08.pdf}%
+% }{%
+% \resizebox{\textwidth}{!}{%
+% \begin{tikzpicture}[
+%   font=\scriptsize,
+%   mod/.style={draw, rounded corners=2pt, align=center, text width=26mm,
+%               minimum height=8mm, fill=blue!7},
+%   core/.style={draw, rounded corners=2pt, align=center, text width=26mm,
+%                minimum height=8mm, fill=green!12, very thick},
+%   app/.style={draw, rounded corners=2pt, align=center, text width=26mm,
+%               minimum height=8mm, fill=orange!12},
+%   ar/.style={-{Latex[length=1.8mm]}}
+% ]
+% \node[core] (pipe)  at (4.6,0)     {\texttt{csi\_pipeline.py}\\\scriptsize parse, layout, filters};
+% \node[mod]  (feat)  at (1.2,-1.9)  {\texttt{features.py}\\\scriptsize 19 features, presence};
+% \node[mod]  (lstm)  at (8.0,-1.9)  {\texttt{lstm\_model.py}\\\scriptsize reference LSTM};
+
+% \node[app]  (rec)   at (-1.6,-3.9) {\texttt{record\_csi.py}};
+% \node[app]  (tra)   at (1.2,-3.9)  {\texttt{train\_activity.py}};
+% \node[app]  (trl)   at (4.0,-3.9)  {\texttt{train\_lstm.py}};
+% \node[app]  (tre)   at (6.8,-3.9)  {\texttt{train\_espfi.py}};
+% \node[app]  (trp)   at (9.6,-3.9)  {\texttt{test\_pretrained}\\\texttt{\_transfer.py}};
+
+% \node[app]  (run)   at (0.5,-5.8)  {\texttt{run\_pipeline.py}};
+% \node[app]  (live)  at (3.9,-5.8)  {\texttt{live\_demo.py}};
+% \node[app]  (syn)   at (7.3,-5.8)  {\texttt{make\_synthetic.py}};
+% \node[mod]  (tst)   at (10.4,-5.8) {\texttt{test\_csi\_}\\\texttt{pipeline.py}\\\scriptsize 31 tests};
+
+% \draw[ar] (feat) -- (pipe);
+% \draw[ar] (lstm) -- (pipe);
+% \draw[ar] (rec) -- (pipe);
+% \draw[ar] (tra) -- (feat);
+% \draw[ar] (trl) -- (lstm);
+% \draw[ar] (tre) -- (feat);
+% \draw[ar] (trp) -- (pipe);
+% \draw[ar] (run) -- (pipe);
+% \draw[ar] (live) -- (feat);
+% \draw[ar] (live.north east) -- (lstm.south);
+% \draw[ar] (syn) -- (pipe);
+% \draw[ar] (tst) -- (pipe);
+% \end{tikzpicture}}%
+% }
+% \caption{Module dependency structure. Only \texttt{csi\_pipeline.py} accesses the serial port, so every other module runs unchanged against recorded or synthetic input.}
+% \label{fig:modules}
+% \end{figure}
+
+\subsection{Live inference sequence}
+
+Figure~\ref{fig:sequence} traces one inference cycle. The batching behaviour is
+the important detail. Frames arrive continuously at about 22~Hz, but
+classification occurs only once a full 64-frame window has accumulated, which
+gives a decision roughly every three seconds while presence updates
+continuously.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/sequence_inference.jpg}
+    \caption{Live inference sequence. Presence updates on every frame. Activity classification runs once per completed 64-frame window.}
+    \label{fig:sequence}
+\end{figure}
+
+
+
+
+\section{User Interface Diagrams}
+\label{sec:ui-design}
+
+\subsection{Live display layout}
+
+Figure~\ref{fig:ui} gives the layout of the live display. Presence state is the
+dominant element, the motion trace supplies the evidence for it, and the
+waterfall confirms that data is flowing. An observer can therefore distinguish
+a functioning system from a stalled one at a glance.
+
+
+\section{Snapshots of Working Prototype}
+\label{sec:snapshots}
+
+The prototype is exercised in five steps.
+
+\noindent Step 1, verify acquisition. A 20-second live capture reports
+471 frames parsed with 4 malformed rows rejected, transmitter
+\texttt{A8:6E:84:93:EE:60} at $-47.1$~dBm, layout \texttt{fft} resolving to 48
+data bins, 278 frames after MAC selection, 22.2~Hz at 1.00$\times$ median
+jitter, and 5.23\% of samples replaced by the Hampel filter. Each line
+corresponds to a design decision defended earlier. The rejected rows are
+token-count validation removing watchdog contamination, the reduction from 471
+to 278 frames is MAC selection discarding traffic from other transmitters, and
+the replacement rate quantifies how impulsive the noise environment is.
+
+\noindent Steps 2 and 3, calibration and training. Observing the empty
+room for 15~s yields the thresholds of
+Section~\ref{sec:proposed-solution}. The trainer always prints both accuracies
+and the baseline together, which is the form of report
+Section~\ref{sec:validation-protocol} requires.
+
+\noindent Step 4, pipeline verification. The automated suite passes 31
+of 31 tests in both Python environments against two real captures with
+different subcarrier layouts, which is what gives confidence that layout
+detection generalises rather than having been fitted to one board.
+
+\noindent Step 5, the live display (Figure~\ref{fig:ui}),
+followed by the recovery path. Replay mode drives the identical display code
+from any recorded take, so a demonstration degrades to a recorded but genuine
+run rather than failing outright. Figure~\ref{fig:prototype} shows the
+physical layout of the two boards and the host during a run.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{figures/live.png}
+    \caption{Live display during operation, showing human presence in the room}
+    \label{fig:ui}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=.85\linewidth]{figures/prototype.jpeg}
+    \caption{Working Prototype Example Layout }
+    \label{fig:prototype}
+\end{figure}
+
+\clearpage
+%=======================================================================
+%  (inlined from chapters/ch5_conclusions.tex)
+%=======================================================================
+%========================= CHAPTER 5 ===================================
+\chapter{Conclusions and Future Scope}
+\label{ch:conclusions}
+
+\section{Work Accomplished}
+\label{sec:work-accomplished}
+
+Table~\ref{tab:objectives-status} states each approved objective against its
+status at mid-semester evaluation.
+
+\begin{table}[htbp]
+\centering
+\caption{Status of each objective at mid-semester evaluation.}
+\label{tab:objectives-status}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}p{0.35in}p{1.5in}p{0.75in}X@{}}
+\toprule
+\textbf{Obj.} & \textbf{Objective} & \textbf{Status} & \textbf{Evidence} \\
+\midrule
+O1 & CSI acquisition pipeline & Achieved & Live capture sustained at 22.2~Hz, 471 frames parsed with 4 malformed rows rejected in 20~s (Section~\ref{sec:snapshots}) \\
+O2 & Preprocessing chain, verified by test & Achieved & Hampel, Hamming FIR and db4 wavelet stages implemented. 31/31 tests pass in both environments against two captures with different subcarrier layouts \\
+O3 & LSTM and comparison classifier & Achieved & Both implemented and trained under identical validation. Comparison in Section~\ref{sec:results-benchmark} \\
+O4 & Training-free presence detection & Achieved & Calibrated threshold with hysteresis, measured in Section~\ref{sec:proposed-solution}, recalibrates in 15~s \\
+O5 & Leakage-free evaluation protocol, validated & Achieved & Grouped leave-one-take-out protocol verified against a negative control, at 100\% naive vs.\ 48.7\% grouped on uninformative labels (Section~\ref{sec:validation-protocol}) \\
+O6 & Third-party benchmark & Achieved & ESP-Fi HAR at 64.3\% per-file and 41.7\% per-window, 7 classes, baseline 14.3\% (Section~\ref{sec:results-benchmark}) \\
+O7 & Live demonstration application & Substantially achieved & Display, presence readout, activity classification, waterfall and replay fallback implemented. Achieved, activity model trained on locally collected data \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Additional work, and work outstanding}
+
+Two important findings emerged beyond the original objectives. The pretrained
+model investigation (Section~2.1.2), initially intended to reduce data
+collection requirements, showed that existing models could not be directly
+transferred to the proposed hardware. The subcarrier layout analysis in
+Section~3.2.1 also influenced the system design by making runtime detection
+necessary for reliable CSI processing.
+
+Three limitations remain. Labelled activity data has not yet been collected
+using the team's own hardware, so the reported accuracy is based on public
+datasets and control experiments. Per-window inference latency and display
+refresh rate are also yet to be measured, while cross-room generalisation
+remains untested and requires further experimental validation.
+
+\section{Conclusions}
+\label{sec:conclusions}
+
+A single commodity ESP32 reliably detects human presence using a calibrated
+motion-energy threshold that requires no training data and recovers from a
+change of environment in fifteen seconds. This is the capability to rely on in
+deployment. The same hardware distinguishes gross whole-body motion usefully,
+reaching 100\% recall on walking, 90\% on turning and falling and 80\% on
+running under a session-disjoint split, but does not distinguish postural
+motion, where jumping, squatting and arm-waving fall to 40\%, 30\% and 20\%.
+The boundary is not arbitrary, because a 20~MHz single-antenna receiver
+observing at 22~Hz resolves large path-length changes and not small ones. The
+published 97.5\% across seven activities is therefore not a target this
+hardware can approach.
+
+The most transferable finding is methodological. On labels containing no
+information the naive protocol reported 100.0\% and the grouped protocol 48.7\%
+against a 59.0\% baseline, a distortion of 51.3 percentage points where the
+correct answer was chance. A reported accuracy without a stated splitting
+strategy therefore conveys no information about generalisation. Feature
+engineering also outperformed representation learning decisively at capstone
+data volumes, since roughly 960 windows cannot estimate 50{,}000 recurrent
+parameters. The reference architecture is not wrong. It is data-hungry, and the
+measured gap quantifies how data-hungry.
+
+This report claims no through-wall operation and no cross-room generalisation.
+It quotes no accuracy from a random window split and none from the synthetic
+control dataset. Every quoted figure appears with its majority-class baseline.
+The system is a prototype and is expressly not certified for medical, clinical
+or life-safety use.
+
+\section{Environmental, Economic and Social Benefits}
+\label{sec:benefits}
+
+The proposed system provides environmental, economic, and social benefits by
+using low-power ESP32 hardware and existing WiFi infrastructure. Its low-cost
+components and open-source software reduce deployment and licensing costs,
+while labelled data collection remains the main practical expense. The system
+also provides privacy-preserving monitoring by processing WiFi CSI without
+capturing images, audio, or personal information, making it suitable for
+privacy-sensitive environments such as bedrooms and bathrooms. Its device-free
+operation eliminates the need for wearable devices
+\cite{lara2013survey, who2021falls}. However, real-world deployment should
+require informed consent, and the system should be used for activity
+recognition rather than individual identification.
+
+\section{Future Work Plan}
+\label{sec:future-work}
+
+The 22~Hz frame rate is mainly determined by channel traffic rather than the
+hardware, and increasing the acquisition rate may improve recognition of faster
+movements by expanding the observable Doppler range. Future work should
+include resampling for non-uniform CSI packet arrival, cross-room evaluation,
+and further LSTM testing on the larger ESP-Fi dataset. Multi-node deployment
+could provide greater spatial diversity, while on-device inference could
+eliminate the need for a host computer. A web-based interface could support
+remote monitoring but would require additional security measures. Finally,
+environment-independent representations and a well-documented commodity
+hardware CSI dataset would improve reproducibility and help overcome the
+current limitations of transferring HAR models across hardware and
+environments. 
+
+%----------------------- APPENDIX A: REFERENCES -----------------------
+% References: single spacing, justified, numbered consecutively in [ ].
+\clearpage
+% The reference list is set two-column at 8pt to fit a single page. This is the
+% only place in the document below 10pt; the guidelines fix 12pt for body text
+% and 10pt for tables and captions but specify only "single spacing, justified,
+% numbered [n]" for references, which is preserved. Restore the one-column 12pt
+% setting by deleting the \fontsize, \begin{multicols} and the redefinition of
+% thebibliography below.
+%
+% thebibliography is redefined without the \chapter* its class definition
+% issues, because a \chapter cannot appear inside multicols; the heading is
+% emitted here instead so it keeps the document's chapter format.
+\chapter*{Appendix A: References}
+\addcontentsline{toc}{chapter}{APPENDIX A: References}
+\markboth{APPENDIX A: REFERENCES}{}
+
+\makeatletter
+\renewenvironment{thebibliography}[1]
+  {\list{\@biblabel{\@arabic\c@enumiv}}%
+        {\settowidth\labelwidth{\@biblabel{#1}}%
+         \leftmargin\labelwidth
+         \advance\leftmargin\labelsep
+         \setlength{\itemsep}{0pt}%
+         \setlength{\parsep}{0pt}%
+         \setlength{\topsep}{0pt}%
+         \usecounter{enumiv}%
+         \let\p@enumiv\@empty
+         \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+   \sloppy\clubpenalty4000\@clubpenalty\clubpenalty\widowpenalty4000%
+   \sfcode`\.\@m}
+  {\def\@noitemerr{\@latex@warning{Empty `thebibliography' environment}}%
+   \endlist}
+\makeatother
+
+\begingroup
+\singlespacing
+\fontsize{7.6}{8.6}\selectfont
+\setlength{\columnsep}{12pt}
+\begin{multicols}{2}
+% ---- Bibliography inlined from IEEEtran output; no bibtex run required.
+% To regenerate after editing entries: restore \bibliography{references},
+% run pdflatex + bibtex + pdflatex, then paste the new main.bbl here.
+\begin{thebibliography}{10}
+\providecommand{\url}[1]{#1}
+\csname url@samestyle\endcsname
+\providecommand{\newblock}{\relax}
+\providecommand{\bibinfo}[2]{#2}
+\providecommand{\BIBentrySTDinterwordspacing}{\spaceskip=0pt\relax}
+\providecommand{\BIBentryALTinterwordstretchfactor}{4}
+\providecommand{\BIBentryALTinterwordspacing}{\spaceskip=\fontdimen2\font plus
+\BIBentryALTinterwordstretchfactor\fontdimen3\font minus
+  \fontdimen4\font\relax}
+\providecommand{\BIBforeignlanguage}[2]{{%
+\expandafter\ifx\csname l@#1\endcsname\relax
+\typeout{** WARNING: IEEEtran.bst: No hyphenation pattern has been}%
+\typeout{** loaded for the language `#1'. Using the pattern for}%
+\typeout{** the default language instead.}%
+\else
+\language=\csname l@#1\endcsname
+\fi
+#2}}
+\providecommand{\BIBdecl}{\relax}
+\BIBdecl
+
+\bibitem{halperin2011tool}
+D.~Halperin, W.~Hu, A.~Sheth, and D.~Wetherall, ``Tool release: Gathering
+  802.11n traces with channel state information,'' \emph{ACM SIGCOMM Computer
+  Communication Review}, vol.~41, no.~1, p.~53, 2011.
+
+\bibitem{yang2013rssi}
+Z.~Yang, Z.~Zhou, and Y.~Liu, ``From {RSSI} to {CSI}: Indoor localization via
+  channel response,'' \emph{ACM Computing Surveys}, vol.~46, no.~2, pp. 1--32,
+  2013.
+
+\bibitem{wang2015understanding}
+W.~Wang, A.~X. Liu, M.~Shahzad, K.~Ling, and S.~Lu, ``Understanding and
+  modeling of {WiFi} signal based human activity recognition,'' in
+  \emph{Proceedings of the 21st Annual International Conference on Mobile
+  Computing and Networking (MobiCom)}, 2015, pp. 65--76.
+
+\bibitem{ma2019wifisensing}
+Y.~Ma, G.~Zhou, and S.~Wang, ``{WiFi} sensing with channel state information: A
+  survey,'' \emph{ACM Computing Surveys}, vol.~52, no.~3, pp. 1--36, 2019.
+
+\bibitem{lara2013survey}
+O.~D. Lara and M.~A. Labrador, ``A survey on human activity recognition using
+  wearable sensors,'' \emph{IEEE Communications Surveys \& Tutorials}, vol.~15,
+  no.~3, pp. 1192--1209, 2013.
+
+\bibitem{adib2013seethrough}
+F.~Adib and D.~Katabi, ``See through walls with {WiFi}!'' in \emph{Proceedings
+  of the ACM SIGCOMM Conference}, 2013, pp. 75--86.
+
+\bibitem{yousefi2017survey}
+S.~Yousefi, H.~Narui, S.~Dayal, S.~Ermon, and S.~Valaee, ``A survey on behavior
+  recognition using {WiFi} channel state information,'' \emph{IEEE
+  Communications Magazine}, vol.~55, no.~10, pp. 98--104, 2017.
+
+\bibitem{wang2017rtfall}
+H.~Wang, D.~Zhang, Y.~Wang, J.~Ma, Y.~Wang, and S.~Li, ``{RT-Fall}: A real-time
+  and contactless fall detection system with commodity {WiFi} devices,''
+  \emph{IEEE Transactions on Mobile Computing}, vol.~16, no.~2, pp. 511--526,
+  2017.
+
+\bibitem{palipana2017falldefi}
+S.~Palipana, D.~Rojas, P.~Agrawal, and D.~Pesch, ``{FallDeFi}: Ubiquitous fall
+  detection using commodity {Wi-Fi} devices,'' \emph{Proceedings of the ACM on
+  Interactive, Mobile, Wearable and Ubiquitous Technologies}, vol.~1, no.~4,
+  pp. 1--25, 2017.
+
+\bibitem{abuhoureyah2024wifi}
+F.~Abuhoureyah, Y.~C. Wong, and A.~S. Mohd~Isira, ``{WiFi}-based human activity
+  recognition through wall using deep learning,'' \emph{Engineering
+  Applications of Artificial Intelligence}, vol. 127, p. 107171, 2024.
+
+\bibitem{wang2017devicefree}
+J.~Wang, L.~Zhang, X.~Wang, and Q.~Gao, ``Device-free human activity
+  recognition using commercial {WiFi} devices,'' \emph{IEEE Journal on Selected
+  Areas in Communications}, vol.~35, no.~5, pp. 1118--1131, 2017.
+
+\bibitem{chen2019attention}
+Z.~Chen, L.~Zhang, C.~Jiang, Z.~Cao, and W.~Cui, ``{WiFi} {CSI} based passive
+  human activity recognition using attention based {BLSTM},'' \emph{IEEE
+  Transactions on Mobile Computing}, vol.~18, no.~11, pp. 2714--2724, 2019.
+
+\bibitem{zheng2019widar}
+Y.~Zheng, Y.~Zhang, K.~Qian, G.~Zhang, Y.~Liu, C.~Wu, and Z.~Yang,
+  ``Zero-effort cross-domain gesture recognition with {Wi-Fi},'' in
+  \emph{Proceedings of the 17th Annual International Conference on Mobile
+  Systems, Applications, and Services (MobiSys)}, 2019, pp. 313--325.
+
+\bibitem{gringoli2019nexmon}
+F.~Gringoli, M.~Schulz, J.~Link, and M.~Hollick, ``Free your {CSI}: A channel
+  state information extraction platform for modern {Wi-Fi} chipsets,'' in
+  \emph{Proceedings of the 13th International Workshop on Wireless Network
+  Testbeds, Experimental Evaluation and Characterization (WiNTECH)}, 2019, pp.
+  21--28.
+
+\bibitem{ieee80211-2020}
+\emph{{IEEE} Standard for Information Technology---Telecommunications and
+  Information Exchange between Systems---Local and Metropolitan Area
+  Networks---Specific Requirements---Part 11: Wireless {LAN} Medium Access
+  Control ({MAC}) and Physical Layer ({PHY}) Specifications}, IEEE, 2021.
+
+\bibitem{hampel1974influence}
+F.~R. Hampel, ``The influence curve and its role in robust estimation,''
+  \emph{Journal of the American Statistical Association}, vol.~69, no. 346, pp.
+  383--393, 1974.
+
+\bibitem{donoho1995denoising}
+D.~L. Donoho, ``De-noising by soft-thresholding,'' \emph{IEEE Transactions on
+  Information Theory}, vol.~41, no.~3, pp. 613--627, 1995.
+
+\bibitem{daubechies1992ten}
+I.~Daubechies, \emph{Ten Lectures on Wavelets}.\hskip 1em plus 0.5em minus
+  0.4em\relax Philadelphia, PA: Society for Industrial and Applied Mathematics,
+  1992.
+
+\bibitem{breiman2001random}
+L.~Breiman, ``Random forests,'' \emph{Machine Learning}, vol.~45, no.~1, pp.
+  5--32, 2001.
+
+\bibitem{hochreiter1997long}
+S.~Hochreiter and J.~Schmidhuber, ``Long short-term memory,'' \emph{Neural
+  Computation}, vol.~9, no.~8, pp. 1735--1780, 1997.
+
+\bibitem{un2022ageing}
+{United Nations, Department of Economic and Social Affairs, Population
+  Division}, ``World population ageing 2020 highlights,'' United Nations, New
+  York, 2020 [Accessed: Aug.~21, 2026].
+
+\bibitem{who2021falls}
+{World Health Organization}, ``Falls,'' Fact sheet. Internet:
+  \url{https://www.who.int/news-room/fact-sheets/detail/falls}, 2021 [Accessed:this 
+  Aug.~21, 2026].
+
+\bibitem{hernandez2020lightweight}
+S.~M. Hernandez and E.~Bulut, ``Lightweight and standalone {IoT} based {WiFi}
+  sensing for active repositioning and mobility,'' in \emph{IEEE 21st
+  International Symposium on a World of Wireless, Mobile and Multimedia
+  Networks (WoWMoM)}, 2020, pp. 277--286.
+
+\bibitem{atif2020wiesp}
+M.~Atif, S.~Muralidharan, H.~Ko, and B.~Yoo, ``{Wi-ESP}: A tool for {CSI}-based
+  device-free {Wi-Fi} sensing,'' in \emph{IEEE International Conference on
+  Communications Workshops}, 2020.
+
+\bibitem{meneghello2023sharp}
+F.~Meneghello, D.~Garlisi, N.~Dal~Fabbro, I.~Tinnirello, and M.~Rossi,
+  ``{SHARP}: Environment and person independent activity recognition with
+  commodity {IEEE} 802.11 access points,'' \emph{IEEE Transactions on Mobile
+  Computing}, vol.~22, no.~10, pp. 6160--6175, 2023.
+
+\bibitem{yang2023sensefi}
+J.~Yang, X.~Chen, H.~Zou, D.~Wang, Q.~Xu, and L.~Xie, ``{SenseFi}: A library
+  and benchmark on deep-learning-empowered {WiFi} human sensing,''
+  \emph{Patterns}, vol.~4, no.~3, p. 100703, 2023.
+
+\bibitem{kaufman2012leakage}
+S.~Kaufman, S.~Rosset, C.~Perlich, and O.~Stitelman, ``Leakage in data mining:
+  Formulation, detection, and avoidance,'' \emph{ACM Transactions on Knowledge
+  Discovery from Data}, vol.~6, no.~4, pp. 1--21, 2012.
+
+\bibitem{roberts2017crossvalidation}
+D.~R. Roberts, V.~Bahn, S.~Ciuti \emph{et~al.}, ``Cross-validation strategies
+  for data with temporal, spatial, hierarchical, or phylogenetic structure,''
+  \emph{Ecography}, vol.~40, no.~8, pp. 913--929, 2017.
+
+\bibitem{hernandez2023edge}
+S.~M. Hernandez and E.~Bulut, ``{WiFi} sensing on the edge: Signal processing
+  techniques and challenges for real-world systems,'' \emph{IEEE Communications
+  Surveys \& Tutorials}, vol.~25, no.~1, pp. 46--76, 2023.
+
+\bibitem{jiang2018towards}
+W.~Jiang, C.~Miao, F.~Ma, S.~Yao, Y.~Wang, Y.~Yuan, H.~Xue, C.~Song, X.~Ma,
+  D.~Koutsonikolas, W.~Xu, and L.~Su, ``Towards environment independent device
+  free human activity recognition,'' in \emph{Proceedings of the 24th Annual
+  International Conference on Mobile Computing and Networking (MobiCom)}, 2018,
+  pp. 289--304.
+
+\bibitem{meneghello2023dataset}
+F.~Meneghello, N.~Dal~Fabbro, D.~Garlisi, I.~Tinnirello, and M.~Rossi, ``A
+  {CSI} dataset for wireless human sensing on 80 {MHz} {Wi-Fi} channels,''
+  \emph{IEEE Communications Magazine}, vol.~61, no.~9, pp. 146--152, Sep. 2023.
+
+\bibitem{pu2013wisee}
+Q.~Pu, S.~Gupta, S.~Gollakota, and S.~Patel, ``Whole-home gesture recognition
+  using wireless signals,'' in \emph{Proceedings of the 19th Annual
+  International Conference on Mobile Computing and Networking (MobiCom)}, 2013,
+  pp. 27--38.
+
+\bibitem{wang2014eeyes}
+Y.~Wang, J.~Liu, Y.~Chen, M.~Gruteser, J.~Yang, and H.~Liu, ``{E-eyes}:
+  Device-free location-oriented activity identification using fine-grained
+  {WiFi} signatures,'' in \emph{Proceedings of the 20th Annual International
+  Conference on Mobile Computing and Networking (MobiCom)}, 2014, pp. 617--628.
+
+\bibitem{zou2018deepsense}
+H.~Zou, Y.~Zhou, J.~Yang, W.~Gu, L.~Xie, and C.~Spanos, ``{DeepSense}:
+  Device-free human activity recognition via autoencoder long-term recurrent
+  convolutional network,'' in \emph{IEEE International Conference on
+  Communications (ICC)}, 2018, pp. 1--6.
+
+\bibitem{forbes2020raspberry}
+G.~Forbes, S.~Massie, and S.~Craw, ``{WiFi}-based human activity recognition
+  using {Raspberry Pi},'' in \emph{IEEE 32nd International Conference on Tools
+  with Artificial Intelligence (ICTAI)}, 2020, pp. 722--730.
+
+\bibitem{lee2019pywavelets}
+G.~R. Lee, R.~Gommers, F.~Waselewski, K.~Wohlfahrt, and A.~O'Leary,
+  ``{PyWavelets}: A {Python} package for wavelet analysis,'' \emph{Journal of
+  Open Source Software}, vol.~4, no.~36, p. 1237, 2019.
+
+\bibitem{virtanen2020scipy}
+P.~Virtanen, R.~Gommers, T.~E. Oliphant \emph{et~al.}, ``{SciPy} 1.0:
+  Fundamental algorithms for scientific computing in {Python},'' \emph{Nature
+  Methods}, vol.~17, no.~3, pp. 261--272, 2020.
+
+\bibitem{harris2020numpy}
+C.~R. Harris, K.~J. Millman, S.~J. van~der Walt \emph{et~al.}, ``Array
+  programming with {NumPy},'' \emph{Nature}, vol. 585, no. 7825, pp. 357--362,
+  2020.
+
+\bibitem{pedregosa2011scikit}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort \emph{et~al.}, ``Scikit-learn: Machine
+  learning in {Python},'' \emph{Journal of Machine Learning Research}, vol.~12,
+  pp. 2825--2830, 2011.
+
+\bibitem{paszke2019pytorch}
+A.~Paszke, S.~Gross, F.~Massa \emph{et~al.}, ``{PyTorch}: An imperative style,
+  high-performance deep learning library,'' in \emph{Advances in Neural
+  Information Processing Systems 32 (NeurIPS)}, 2019, pp. 8024--8035.
+
+\bibitem{hunter2007matplotlib}
+J.~D. Hunter, ``Matplotlib: A 2{D} graphics environment,'' \emph{Computing in
+  Science \& Engineering}, vol.~9, no.~3, pp. 90--95, 2007.
+
+\end{thebibliography}
+\end{multicols}
+\endgroup
+
+%----------------------- APPENDIX B -----------------------------------
+\clearpage
+%=======================================================================
+%  (inlined from appendices/appendix_b_plagiarism.tex)
+%=======================================================================
+%===================== APPENDIX B: PLAGIARISM REPORT ===================
+\clearpage
+\chapter*{APPENDIX B: PLAGIARISM REPORT}
+\addcontentsline{toc}{chapter}{APPENDIX B: PLAGIARISM REPORT}
+\markboth{APPENDIX B: PLAGIARISM REPORT}{APPENDIX B: PLAGIARISM REPORT}
+
+Figure~\ref{fig:plagarism_report} is the similarity report and
+Figure~\ref{fig:ai_plagarism_report} the AI-content detection report.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/plag.png}
+    \caption{Plagiarism similarity report.}
+    \label{fig:plagarism_report}
+\end{figure}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/ai_plag.png}
+    \caption{AI-generated content detection report.}
+    \label{fig:ai_plagarism_report}
+\end{figure}
+
+
+\end{document}
+
+\end{document}

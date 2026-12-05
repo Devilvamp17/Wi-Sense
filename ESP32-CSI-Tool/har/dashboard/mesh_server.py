@@ -67,6 +67,8 @@ def parse_args(argv=None):
                     help="reset a board that has sent nothing for this many seconds (0 = never)")
     ap.add_argument("--sleep-zone", default=None, metavar="FROM-TO",
                     help="metres from the radar where the bed is, e.g. 1.0-2.5 (default: whole range)")
+    ap.add_argument("--activity-model", default=None, metavar="PKL",
+                    help="experimental: show live activity labels from har/activity_live.py's model")
     ap.add_argument("--profile", default=str(PROFILE),
                     help="link calibration from mesh_calibrate.py (live mode only)")
     return ap.parse_args(argv)
@@ -113,16 +115,21 @@ class Runner:
         self.idx_state: list = []
         self.idx_loc: list = []          # (path, byte offset) of that step's snapshot
         self.idx_lock = threading.Lock()
+        self.activity = None             # optional LiveActivity (--activity-model), experimental
 
     def feed(self, line: str, port: str, now: float | None = None) -> None:
         with self.lock:
             self.engine.feed_line(line, port, now)
+        if self.activity is not None:
+            self.activity.feed(line, now if now is not None else time.time())
 
     def snapshot(self) -> dict:
         with self.lock:
             snap = self.engine.snapshot()
         snap["ports"] = dict(self.port_status)
         snap["board_resets"] = dict(self.resets)
+        if self.activity is not None:
+            snap["activity_model"] = self.activity.snapshot()
         return snap
 
     def step_loop(self) -> None:
@@ -274,7 +281,8 @@ def build_app(runner: Runner) -> FastAPI:
 
     @app.get("/")
     async def index():
-        return FileResponse(page)
+        # no-cache: the browser revalidates on every load, so an edited page is never served stale
+        return FileResponse(page, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/state")
     async def state():
@@ -345,6 +353,11 @@ def main(argv=None) -> int:
         log_path = LOGDIR / f"{stamp}-mesh-session.jsonl"
     runner = Runner(engine, log_path)
     runner.reset_after = args.reset_after
+    if args.activity_model:
+        from activity_live import LiveActivity
+        runner.activity = LiveActivity(args.activity_model)
+        threading.Thread(target=runner.activity.loop, daemon=True).start()
+        print(f"activity model (experimental): {args.activity_model}", flush=True)
     if args.sleep_zone:
         lo, hi = (float(x) for x in args.sleep_zone.split("-"))
         engine.set_sleep_zone((lo, hi))

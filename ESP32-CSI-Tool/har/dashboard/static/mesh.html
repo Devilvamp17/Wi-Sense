@@ -50,7 +50,7 @@
   #leftcol { left: 32px; bottom: 32px; }      /* title, sensors, nodes: stacked, never overlapping */
   #sensors { min-height: 0; overflow: auto; }
   #nodes { margin-top: auto; flex: none; }
-  #rightcol { right: 32px; }
+  #rightcol { right: 32px; bottom: 76px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a3340 transparent; }  /* ends above #tools */
   body.details #rightcol { width: 400px; }
 
   #title { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -66,6 +66,11 @@
   #state { margin: 8px 0 4px; font-size: 32px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1;
     transition: color 0.4s; }
   #detail { font-size: 12px; color: var(--dim); min-height: 16px; line-height: 1.45; margin-top: 2px; }
+  #actmodel { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 12px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #actmodel[hidden] { display: none; }
+  #actmodel b { font-size: 15px; letter-spacing: .04em; }
+  #activity .stat .h { display: none; }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 14px; background: var(--line);
     border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .stat { background: rgba(9, 11, 15, 0.9); padding: 10px 12px; }
@@ -110,9 +115,10 @@
   #links { padding: 14px 16px; }
   #links table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
   #links td { padding: 3px 0; white-space: nowrap; }
-  #links td.n { text-align: right; color: var(--dim); padding-left: 10px; font-family: var(--mono); font-size: 11px; }
+  #links td.n { text-align: right; color: var(--dim); padding-left: 6px; font-family: var(--mono); font-size: 11px; }
   #links .zbar { width: 46px; height: 4px; background: var(--faint); border-radius: 2px; overflow: hidden; }
   #links .zbar i { display: block; height: 100%; width: 0; transition: width 0.4s, background 0.4s; }
+  #links td.n span.dbg { display: block; font-size: 10.5px; line-height: 1.2; }   /* Details: reading above its bar, so the table fits */
 
   #nodes { padding: 14px 16px 12px; }
   #nodes .head { display: flex; justify-content: space-between; }
@@ -122,8 +128,9 @@
   .node .mac { color: var(--dim); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .node .st { color: var(--dim); font-size: 11px; }
 
-  #bottom { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 2;
-    width: min(760px, calc(100vw - 760px)); min-width: 520px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  #bottom { position: fixed; left: 368px; right: 368px; margin: 0 auto; max-width: 760px; bottom: 24px; z-index: 2;
+    display: flex; flex-direction: column; gap: 10px; align-items: center; }   /* between the columns: 32 + 320 + 16 */
+  body.details #bottom { right: 448px; }                                        /* the right column is 400 px wide in Details */
   #bottom > .panel { position: static; }
   #modes { padding: 4px; display: flex; gap: 2px; border-radius: 12px; align-items: center; }
   #modes .label { padding: 0 10px 0 8px; }
@@ -151,8 +158,8 @@
   .kgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
   .kgrid .v { display: block; font-family: var(--mono); font-size: 20px; font-weight: 600; color: #f1f5f9; }
   .kgrid .h { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
-  #links th { font-weight: 500; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #5b6573;
-    text-align: right; padding: 0 0 4px 10px; }
+  #links th { font-weight: 500; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: #5b6573;
+    text-align: right; padding: 0 0 4px 6px; }
   #links th:first-child { text-align: left; padding-left: 0; }
   #links td.zone { cursor: pointer; }
   #links td.zone:hover { color: var(--cyan); }
@@ -334,6 +341,7 @@
     <div id="state">—</div>
     <div id="headline"></div>
     <div id="detail"></div>
+    <div id="actmodel" hidden></div>
     <div class="stats">
       <div class="stat" title="0 when the room reads empty, 1+ when anyone is detected. A head count needs more links or a multi-target radar.">
         <span class="label">People</span><span class="v" id="people-n">—</span><span class="h" id="people-h"></span></div>
@@ -1230,27 +1238,36 @@ const person = { on: 0, onTarget: 0, range: 0, rangeTarget: 0, theta: 0, thetaTa
 // Fresnel zones (|PA| + |PB| - |AB| small); null when no link is clearly
 // above its empty-room baseline.
 function estimateBearing(Rp, f, d, n) {
-  let best = null, bestScore = 0, via = null;
+  // For each disturbed link, the bearing on the radar's ring that lies closest
+  // to that link's line. One link disturbed: stand on it. Several: stand
+  // between them, weighted by how far each is over its own threshold, so a
+  // person in the middle disturbing both reads "between", not the stronger one.
   const sigma = 0.15 * unitsPerM();
-  for (let k = -36; k <= 36; k++) {
-    const th = k / 36 * RADAR_HALF_FOV;
-    const P = new THREE.Vector2(f.x * Math.cos(th) - f.y * Math.sin(th), f.x * Math.sin(th) + f.y * Math.cos(th))
-      .multiplyScalar(d).add(Rp);
-    let score = 0, top = 0, topLabel = null;
-    for (const arc of arcs.values()) {
-      if (arc.ri === undefined || !arc.live) continue;
-      const e = Math.max(arc.dTarget - 0.3, 0);      // disturbance 0.5 = the link's threshold
-      if (!e) continue;
-      const A = nodePos(arc.ri, n), B = nodePos(arc.ti, n);
+  const picks = [];
+  for (const arc of arcs.values()) {
+    if (arc.ri === undefined || !arc.live) continue;
+    const e = Math.max(arc.dTarget - 0.3, 0);      // disturbance 0.5 = the link's threshold
+    if (!e) continue;
+    const A = nodePos(arc.ri, n), B = nodePos(arc.ti, n);
+    let best = null, bestW = 0;
+    for (let k = -36; k <= 36; k++) {
+      const th = k / 36 * RADAR_HALF_FOV;
+      const P = new THREE.Vector2(f.x * Math.cos(th) - f.y * Math.sin(th), f.x * Math.sin(th) + f.y * Math.cos(th))
+        .multiplyScalar(d).add(Rp);
       const ex = P.distanceTo(A) + P.distanceTo(B) - A.distanceTo(B);
-      const w = e * Math.exp(-(ex * ex) / (2 * sigma * sigma));
-      score += w;
-      if (w > top) { top = w; topLabel = arc.label; }
+      const w = Math.exp(-(ex * ex) / (2 * sigma * sigma)) - 0.002 * (th / RADAR_HALF_FOV) ** 2;
+      if (best === null || w > bestW) { bestW = w; best = th; }
     }
-    score -= 0.002 * (th / RADAR_HALF_FOV) ** 2;     // ties go to the centre line
-    if (score > bestScore) { bestScore = score; best = th; via = topLabel; }
+    picks.push({ th: best, e, label: arc.label });
   }
-  return best === null ? null : { theta: best, via };
+  if (!picks.length) return null;
+  const sum = picks.reduce((a, p) => a + p.e, 0);
+  const theta = picks.reduce((a, p) => a + p.th * p.e, 0) / sum;
+  picks.sort((a, b) => b.e - a.e);
+  // "between" only when the second link carries at least half the top one's weight
+  const via = picks.length > 1 && picks[1].e >= 0.5 * picks[0].e
+    ? `between ${picks[0].label} and ${picks[1].label}` : picks[0].label;
+  return { theta, via };
 }
 
 // ---- the shade: a person made of shadow. It condenses out of a dark cocoon
@@ -1542,8 +1559,12 @@ function emptyNote(g, w, h, text) {
 }
 
 function yLabels(g, w, items) {
-  g.font = "9.5px 'JetBrains Mono', monospace"; g.textAlign = "right"; g.fillStyle = "#4d5766";
-  for (const [yy, txt] of items) { g.fillText(txt, w - 2, Math.max(9, Math.min(yy + 3, 1e9))); }
+  g.font = "9.5px 'JetBrains Mono', monospace"; g.textAlign = "right";
+  for (const [yy, txt] of items) {               // drawn last, on a backing, so the plot never runs through them
+    const ty = Math.max(9, yy + 3), tw = g.measureText(txt).width;
+    g.fillStyle = "rgba(9, 11, 15, 0.9)"; g.fillRect(w - tw - 5, ty - 9, tw + 5, 12);
+    g.fillStyle = "#4d5766"; g.fillText(txt, w - 2, ty);
+  }
 }
 
 function drawCsiChart() {
@@ -1552,13 +1573,13 @@ function drawCsiChart() {
   const y = z => h - (Math.min(Math.max(z, zmin), zmax) - zmin) / (zmax - zmin) * h;
   g.strokeStyle = "rgba(255,255,255,0.04)";
   for (const z of [0, 6]) { g.beginPath(); g.moveTo(0, y(z)); g.lineTo(w, y(z)); g.stroke(); }
-  yLabels(g, w, [[y(ENTER_Z) - 4, "threshold"], [y(6) - 4, "2×"]]);
+  const labels = [[y(ENTER_Z) - 4, "threshold"], [y(6) - 4, "2×"]];
   const step = w / (HISTORY - 1);
   hist.forEach((d, i) => { if (d.ev) { g.fillStyle = "rgba(255,106,42,0.22)"; g.fillRect(xAt(i, w) - step / 2, 0, step + 0.5, h); } });
   g.strokeStyle = "rgba(255,255,255,0.06)"; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(w, y(0)); g.stroke();
   g.setLineDash([3, 3]); g.strokeStyle = "rgba(255,106,42,0.7)";
   g.beginPath(); g.moveTo(0, y(ENTER_Z)); g.lineTo(w, y(ENTER_Z)); g.stroke(); g.setLineDash([]);
-  if (!hist.some(d => d.z !== null)) return emptyNote(g, w, h, "no warmed-up link yet");
+  if (!hist.some(d => d.z !== null)) { yLabels(g, w, labels); return emptyNote(g, w, h, "no warmed-up link yet"); }
   g.strokeStyle = "#7fe3ff"; g.lineWidth = 1.4; g.beginPath();
   let pen = false;
   hist.forEach((d, i) => {
@@ -1567,6 +1588,7 @@ function drawCsiChart() {
     pen = true;
   });
   g.stroke();
+  yLabels(g, w, labels);
 }
 
 function drawRadarChart(status) {
@@ -1575,8 +1597,9 @@ function drawRadarChart(status) {
   const step = w / (HISTORY - 1);
   g.strokeStyle = "rgba(255,255,255,0.04)";
   for (const d of [2, 4]) { const yy = h - d / dmax * (h - 4) - 2; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
-  yLabels(g, w, [2, 4, 6].map(d => [h - d / dmax * (h - 4) - 2 + 8, `${d} m`]));
+  const labels = [2, 4, 6].map(d => [h - d / dmax * (h - 4) - 2 + 8, `${d} m`]);
   if (!hist.some(d => d.rp !== null)) {
+    yLabels(g, w, labels);
     return emptyNote(g, w, h, status === "lost" ? "radar went silent" : "no radar data reaching this laptop");
   }
   hist.forEach((d, i) => {
@@ -1593,6 +1616,7 @@ function drawRadarChart(status) {
     pen = true;
   });
   g.stroke();
+  yLabels(g, w, labels);
 }
 
 function setChip(el, text, color) { el.textContent = text; el.style.color = color; }
@@ -1758,6 +1782,17 @@ function renderHud(s) {
   $("headline").textContent = HEADLINE[a.state] || "";
   $("source").textContent = a.source;
   $("detail").textContent = fusedSentence(s);
+  // Experimental (--activity-model): labels from the ESP-Fi-trained model, shown to be judged.
+  const am = s.activity_model, amEl = $("actmodel");
+  if (am && am.label) {
+    const nice = (x) => String(x).replace("_", " ");
+    amEl.title = "Experimental: trained on ESP-Fi in another room, with no empty or still class, so it always names an activity.";
+    amEl.innerHTML = `<span class="label">Activity model · experimental</span><b>${esc(nice(am.label).toUpperCase())}</b>`;
+    amEl.hidden = false;
+  } else if (am && am.error) {
+    amEl.textContent = `Activity model error: ${am.error}`;
+    amEl.hidden = false;
+  } else amEl.hidden = true;
   // People: a real count when the engine has one; otherwise what presence
   // honestly supports -- 0 when the room reads empty, 1+ when anyone is seen.
   const occupied = ["MOVING", "STILL PRESENCE", "RECENT MOTION"].includes(a.state);
@@ -1786,7 +1821,7 @@ function renderHud(s) {
     gates[i].style.opacity = r ? 0.25 + 0.75 * v : 0.15;
   }
 
-  $("log").innerHTML = s.events.slice(0, 5).map(e =>
+  $("log").innerHTML = s.events.slice(0, 3).map(e =>
     `<span class="t">${fmtDur(e.ago_s)} ago</span><b style="color:${STATE_COLOR[e.state] || "inherit"}">${esc(e.state)}</b> <span class="dbg">· ${esc(e.source)}</span>`
   ).join("<br>") || "—";
 
@@ -2142,6 +2177,19 @@ function frame() {
     }
   }
   placeTag(targetTag, personPoint, !!person.radar && form > 0.6);
+  // someone standing at a board: stack the person's label above the board's instead of on it
+  if (targetTag.style.display !== "none") {
+    const tx = parseFloat(targetTag.style.left), ty = parseFloat(targetTag.style.top);
+    for (const tw of towers) {
+      if (!tw.group.visible || tw.tag.style.display === "none") continue;
+      const bx = parseFloat(tw.tag.style.left), by = parseFloat(tw.tag.style.top);
+      if (Math.abs(tx - bx) < 90 && Math.abs(ty - by) < 50) {
+        targetTag.style.left = `${bx}px`;
+        targetTag.style.top = `${by - tw.tag.offsetHeight - 6}px`;
+        break;
+      }
+    }
+  }
   updatePuffs(dt, px, pz);
   waveT = Math.min(waveT + dt / 1.1, 1);
   wave.visible = waveT < 1;
