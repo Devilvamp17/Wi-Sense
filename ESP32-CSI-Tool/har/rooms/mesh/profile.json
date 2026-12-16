@@ -1,28 +1,28 @@
 {
-  "created": "2026-12-05T08:40:25",
-  "recording": "2026-12-05T08-35-44_empty.lines",
+  "created": "2026-12-05T09:32:56",
+  "recording": "quiet_2026-12-05T09-28-12_empty.lines",
   "feature": "effective_rank",
   "frames": 64,
   "rule": "link active when |rank - median| / spread >= threshold",
   "links": {
-    "1A:D1:F9:37:63:F4|1A:E3:34:0A:58:14": {
-      "median": 4.6588,
-      "spread": 2.2953,
-      "p01": 2.239,
-      "p99": 11.346,
-      "empty_max_dev": 3.66,
-      "threshold": 6.46,
-      "windows": 177,
+    "1A:D1:F9:37:63:F4|1A:B8:15:53:56:90": {
+      "median": 12.4319,
+      "spread": 2.4096,
+      "p01": 6.683,
+      "p99": 20.806,
+      "empty_max_dev": 3.48,
+      "threshold": 6.95,
+      "windows": 95,
       "channel": 13
     },
-    "1A:D1:F9:37:63:F4|1A:B8:15:53:56:90": {
-      "median": 11.959,
-      "spread": 5.132,
-      "p01": 4.45,
-      "p99": 21.451,
-      "empty_max_dev": 2.14,
-      "threshold": 4.01,
-      "windows": 176,
+    "1A:D1:F9:37:63:F4|1A:E3:34:0A:58:14": {
+      "median": 17.2587,
+      "spread": 2.5425,
+      "p01": 12.124,
+      "p99": 21.674,
+      "empty_max_dev": 2.31,
+      "threshold": 4.33,
+      "windows": 95,
       "channel": 13
     }
   },
@@ -70,19 +70,19 @@
     "threshold": 12.0
   },
   "null_check": {
-    "recording": "2026-12-05T08-37-44_empty.lines",
+    "recording": "2026-12-05T09-30-12_empty.lines",
     "links": {
-      "1A:D1:F9:37:63:F4|1A:E3:34:0A:58:14": {
-        "windows": 177,
-        "median_shift_sigma": -0.21,
-        "false_active_pct": 0.0,
-        "max_dev": 2.59
-      },
       "1A:D1:F9:37:63:F4|1A:B8:15:53:56:90": {
-        "windows": 175,
-        "median_shift_sigma": 0.12,
+        "windows": 177,
+        "median_shift_sigma": -0.97,
         "false_active_pct": 0.0,
-        "max_dev": 2.08
+        "max_dev": 3.11
+      },
+      "1A:D1:F9:37:63:F4|1A:E3:34:0A:58:14": {
+        "windows": 173,
+        "median_shift_sigma": 0.25,
+        "false_active_pct": 0.0,
+        "max_dev": 2.95
       }
     },
     "radar": {
@@ -92,5 +92,6 @@
       "source": "2026-12-04 null check"
     }
   },
-  "radar_note": "radar baseline kept from the 2026-12-04T01:47:10 calibration: the 08:35 empty takes had three short movements near the radar; their quiet windows scored 3-10 against this baseline (threshold 12)"
+  "radar_note": "radar baseline kept from the 2026-12-04T01:47:10 calibration: the 08:35 empty takes had three short movements near the radar; their quiet windows scored 3-10 against this baseline (threshold 12)",
+  "recording_note": "links calibrated on the stretches of 09:28:12 where the radar scored at or under its empty-room threshold (53% of rows); null-checked on the whole 09:30:12 take, which had movement near the radar"
 }
