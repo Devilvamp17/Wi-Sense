@@ -28,6 +28,42 @@ Measured on two nodes: Wi-Fi tells walking from sitting with AUC 0.999 after an
 empty-room calibration with 0% false activity; still people rely on the radar
 being aimed at them. Next steps and hardware ideas: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+### Automatic calibration
+
+Every room needs its own empty-room baseline. With `--auto-calibrate` the
+dashboard learns it by itself, so there is nothing to record when the boards move
+to a new room:
+
+```bash
+cd ESP32-CSI-Tool
+csi_env/bin/python har/dashboard/mesh_server.py --ports <port> --nodes 3 --auto-calibrate
+```
+
+Start it, then leave the room empty for about 12 minutes. How it works:
+
+1. **Check that the room is empty.** The radar's echo energy wobbles when a
+   person is in view, even one standing still, and stays steady in an empty room.
+2. **Collect only empty moments.** Wi-Fi and radar readings are kept only if the
+   radar was quiet for 15 s before and after them.
+3. **Calibrate.** A first calibration is made after 2 empty minutes and the full
+   one after 10. It then refreshes itself whenever the room is empty.
+4. **Notice a moved board.** If a link's newest empty minute no longer fits its
+   calibration, that link's older readings are dropped and it learns again.
+
+The result is saved in `logs/calibration/` and never overwrites the tracked
+`profile.json`. Without the flag, the saved profile is used as before.
+
+First live test in a new room (2026-12-25, one person, one run): it calibrated
+itself, then showed MOVING for 94.6% of a 2-minute walk, STILL PRESENCE for 93.2%
+of standing still, and EMPTY for all of the settled empty period afterwards.
+
+**Limits.** It sees only what the radar sees: someone outside the radar's view
+counts as "empty", and a fan or pet can stop it from calibrating. Still people are
+detected by the radar, not by Wi-Fi. The limits were set on recordings from one
+room, and it has been tested live in one more.
+
+Code: `har/auto_calibrate.py`. Tests: `har/test_auto_calibrate.py`.
+
 ---
 
 ## Quick start

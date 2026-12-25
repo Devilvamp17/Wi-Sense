@@ -76,6 +76,21 @@ RADAR_MOVE_STD = 6.0
 # people the radar reports one target and switches between them: one jump
 # (325 -> 105 in the 2026-12-01 sitting recording) is a switch, not motion.
 RADAR_MIN_CHANGES = 4
+# The radar's module loses a target's distance easily; its energy does not. A
+# walking person's echo swells and fades by gate, a standing one's stays level:
+# the "swing" is the standard deviation of the log energy over RADAR_SWING_S
+# one-second means, for the gate where it is largest. 2026-12-24 recordings:
+# limits from 0.40 to 0.50 gave walking 90-99%, standing 0-4%, empty 0%.
+RADAR_SWING_S = 6
+RADAR_SWING_MIN = 0.45
+RADAR_SWING_GATES = slice(1, 9)
+RADAR_SWING_FLOOR = 20.0       # raw energy of a silent gate
+RADAR_SWING_REPORTS = 4        # needed in each second
+# A walking person makes the received power fluctuate. Standard deviation of
+# RSSI over the N_FRAMES window, in dB: needs no calibration, and unlike a low
+# rank it does not fire on someone standing in the path. Same recordings:
+# walking 92% / 62%, standing 0%, empty 0%, on Wi-Fi alone.
+RSSI_SWING_DB = 1.2
 # Seated people barely move, and the radar lost both of them for 9 s in the
 # sitting recording, which read EMPTY. Hold "present" this long after the last
 # sighting -- the same idea as the motion timeout.
@@ -120,13 +135,15 @@ class Link:
     since_active: float = float("inf")
     over_run: int = 0              # consecutive windows past the threshold
     channel: int | None = None     # Wi-Fi channel the frames arrived on
+    rssi_std: float = 0.0          # dB, over the last N_FRAMES
 
     @property
     def score(self) -> float:
         """One number on the event detector's scale: 3.0 is the threshold."""
+        power = self.rssi_std / RSSI_SWING_DB * pev.ENTER_Z
         if self.cal and self.level is not None:
-            return self.level / self.cal["threshold"] * pev.ENTER_Z
-        return abs(self.z)
+            return max(self.level / self.cal["threshold"] * pev.ENTER_Z, power)
+        return max(abs(self.z), power)
 
     def ready(self) -> bool:
         return self.cal is not None or len(self.detector.long) >= self.detector.n_long
@@ -150,7 +167,7 @@ MESH_MAC_RE = re.compile(r"^1A(:[0-9A-Fa-f]{2}){5}$")
 class MeshEngine:
     def __init__(self, expected_nodes: int = 3, mode: str = "live",
                  step_s: float = STEP_S, window_s: float = WINDOW_S,
-                 profile: dict | None = None):
+                 profile: dict | None = None, auto=None):
         # A calibration is only valid for the reading it was made with: one
         # from 4 s time windows would compare different quantities.
         if profile and profile.get("frames") != N_FRAMES:
@@ -158,9 +175,12 @@ class MeshEngine:
                   f"{N_FRAMES}; ignoring it -- re-run mesh_calibrate.py", flush=True)
             profile = None
         self.profile = profile
+        self.auto = auto                   # optional auto_calibrate.AutoCalibrator
         self.cal_mismatch: str | None = None
         self.radar_track: collections.deque = collections.deque()   # (t, present, distance)
         self.radar_since_motion = float("inf")
+        self.swing_run = 0                      # consecutive steps with the radar echo swinging
+        self.since_swing = float("inf")
         self.radar_last_seen = float("-inf")    # last report with a target
         self.radar_local_t = float("-inf")      # last report printed by the radar node itself
         self.radar_energy: collections.deque = collections.deque()  # (t, energy per gate)
@@ -172,6 +192,7 @@ class MeshEngine:
         # rest / sleep labels for a zone of the room (sleep_rule.py); needs the
         # radar's empty-room baseline
         self.sleep = sleep_rule.SleepTracker(self.radar_cal["median"]) if self.radar_cal else None
+        self.sleep_zone_m: tuple | None = None  # kept for a tracker created later (set_profile)
         self.radar_score: float | None = None   # calibrated presence score, if calibrated
         self.radar_run = 0                      # consecutive steps past the radar threshold
         self.radar_last_distance = 0            # last distance the module reported with a target
@@ -187,6 +208,18 @@ class MeshEngine:
         self.events: collections.deque = collections.deque(maxlen=8)
         self.started = None
         self.rejected = 0
+
+    def set_profile(self, profile: dict) -> None:
+        """Swap in a new calibration while running (automatic calibration)."""
+        self.profile = profile
+        self.radar_cal = profile["radar"]
+        if self.sleep is None:
+            self.sleep = sleep_rule.SleepTracker(self.radar_cal["median"], self.sleep_zone_m)
+        else:
+            self.sleep.empty = np.asarray(self.radar_cal["median"], float)
+        for (rx, tx), link in self.links.items():
+            cal = profile["links"].get(f"{rx}|{tx}")
+            link.cal = cal if cal and cal["channel"] == link.channel else None
 
     # -- input -------------------------------------------------------------
 
@@ -267,6 +300,8 @@ class MeshEngine:
                     self.radar_energy.append((now, reading.energy))
                     if self.sleep is not None:
                         self.sleep.add(now, reading.energy)
+                    if self.auto is not None:
+                        self.auto.add_radar(now, reading.energy)
                 while self.radar_energy and self.radar_energy[0][0] < now - RADAR_WIN_S:
                     self.radar_energy.popleft()
                 while self.radar_track and self.radar_track[0][0] < now - RADAR_MOVE_S:
@@ -309,6 +344,8 @@ class MeshEngine:
         else:
             # either direction: the sign of the change differs between links
             over = link.ready() and abs(link.z) >= link.detector.enter_z
+        link.rssi_std = float(np.std(list(link.rssi)[-N_FRAMES:]))
+        over = over or link.rssi_std >= RSSI_SWING_DB
         link.over_run = link.over_run + 1 if over else 0
         link.event = link.over_run >= ACTIVE_RUN
         link.since_active = 0.0 if link.event else link.since_active + self.step_s
@@ -317,6 +354,18 @@ class MeshEngine:
         if self.radar and now - self.radar["t"] <= RADAR_STALE_S:
             return self.radar
         return None
+
+    def radar_swing(self, now: float) -> float | None:
+        """How much the strongest-varying gate's echo swells and fades. See RADAR_SWING_S."""
+        if not self._radar_fresh(now):
+            return None
+        means = []
+        for i in range(RADAR_SWING_S):
+            e = [en for t, en in self.radar_energy if now - i - 1 < t <= now - i]
+            if len(e) < RADAR_SWING_REPORTS:
+                return None
+            means.append(np.log(np.asarray(e, float)[:, RADAR_SWING_GATES] + RADAR_SWING_FLOOR).mean(axis=0))
+        return float(np.std(means, axis=0).max())
 
     def radar_motion(self, now: float) -> tuple:
         """(moving, distance std) from the last RADAR_MOVE_S of readings."""
@@ -340,6 +389,7 @@ class MeshEngine:
         return bool(self._radar_fresh(now)) and now - self.radar_last_seen <= RADAR_KEEP_S
 
     def set_sleep_zone(self, zone_m: tuple | None) -> None:
+        self.sleep_zone_m = zone_m
         if self.sleep is not None:
             self.sleep.set_zone(zone_m)
 
@@ -366,6 +416,11 @@ class MeshEngine:
         now = time.time() if now is None else now
         for link in self.links.values():
             self._update_link(link, now)
+        if self.auto is not None:
+            profile = self.auto.step(now, {(l.rx, l.tx, l.channel): l.rank for l in self.links.values()
+                                           if l.rank is not None and l.last_t >= now - 1.0})
+            if profile:
+                self.set_profile(profile)
 
         live = [l for l in self.links.values() if now - l.last_t <= STALE_S]
         warm = [l for l in live if l.ready()]
@@ -375,8 +430,16 @@ class MeshEngine:
         self.radar_run = self.radar_run + 1 if above else 0
         if self.radar_run >= RADAR_RUN:
             self.radar_last_seen = now
+        # Still learning: the module's own flag misses still people, wobble does not.
+        learning = self.auto is not None and self.radar_cal is None
+        if learning and self.auto.occupied:
+            self.radar_last_seen = now
         radar_present = self.radar_present(now)
-        radar_moving, _ = self.radar_motion(now)
+        swing = self.radar_swing(now) if radar_present else None
+        self.swing_run = self.swing_run + 1 if swing is not None and swing >= RADAR_SWING_MIN else 0
+        self.since_swing = 0.0 if self.swing_run >= ACTIVE_RUN else self.since_swing + self.step_s
+        # held like a link's motion: a turn at the end of a lap is not standing still
+        radar_moving = self.radar_motion(now)[0] or (radar_present and self.since_swing <= MOVING_HOLD_S)
         if self.sleep is not None:
             self.sleep.step(now, self.zone_present(now, radar_present))
         moving = [l for l in warm if l.since_active <= MOVING_HOLD_S]
@@ -428,7 +491,8 @@ class MeshEngine:
             # Without a baseline, "empty" would be a guess. The radar branch
             # above still reports a still occupant during warm-up.
             state, source, detail = "WARMING UP", "CSI", "building the 45 s baseline"
-        elif radar and self.radar_cal is not None and self.radar_score is None:
+        elif radar and (self.auto.wobble is None if learning else
+                        self.radar_cal is not None and self.radar_score is None):
             # A calibrated radar needs RADAR_WIN_MIN reports before it has an
             # opinion; until then "empty" would be a claim nothing has checked
             # (read EMPTY for ~2 s after a restart with 4 people in the room).
@@ -463,7 +527,9 @@ class MeshEngine:
     # -- output ------------------------------------------------------------
 
     def ordered_nodes(self) -> list:
-        return sorted(self.nodes)
+        # The radar board is always ESP-01, the rest follow by MAC.
+        radar = self.radar["node"] if self.radar else None
+        return sorted(self.nodes, key=lambda mac: (mac != radar, mac))
 
     def label(self, mac: str) -> str:
         order = self.ordered_nodes()
@@ -519,11 +585,13 @@ class MeshEngine:
         if radar:
             r = radar["reading"]
             moving, spread = self.radar_motion(now)
+            swing = self.radar_swing(now)
+            moving = moving or (self.radar_present(now) and self.since_swing <= MOVING_HOLD_S)
             # With a calibration, "present" is the engine's decision, not the
             # module's flag: the flag dropped a seated person for a whole
             # minute (01-24-53) while the calibrated energy still saw them.
             # The distance is then the last one the module gave with a target.
-            present = self.radar_present(now) if self.radar_cal else r.present
+            present = self.radar_present(now) if self.radar_cal or self.auto else r.present
             distance = r.distance if r.present else (self.radar_last_distance if present else 0)
             radar_out = {"node": radar_node, "node_id": self.label(radar_node) if radar_node else None,
                          "present": present, "module_present": r.present, "distance_raw": distance,
@@ -533,6 +601,7 @@ class MeshEngine:
                          "moving": moving,
                          "distance_std": None if spread is None else round(spread, 2),
                          "move_threshold": RADAR_MOVE_STD,
+                         "swing": None if swing is None else round(swing, 3),
                          "energy": list(r.energy), "age_s": round(now - radar["t"], 2)}
 
         calibration = None
@@ -570,6 +639,7 @@ class MeshEngine:
             "sleep": (self.sleep.state(now, self.zone_present(now, self.radar_present(now)))
                       if self.sleep is not None else None),
             "calibration": calibration,
+            "auto_calibration": self.auto.snapshot() if self.auto is not None else None,
             "channel": channels.most_common(1)[0][0] if channels else None,
             "activity": {**{k: v for k, v in self.activity.items() if k != "since"},
                          "for_s": round(now - since, 1) if since else 0.0,

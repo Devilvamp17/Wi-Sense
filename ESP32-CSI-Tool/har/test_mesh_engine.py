@@ -549,6 +549,42 @@ def test_sleep_zone_presence_uses_zone_energy_not_the_walkers_distance():
     assert run((9.0, 10.0)) == "AWAY"       # nobody's energy out there
 
 
+def _swing_state(level_at):
+    """Engine state after 20 s of a person at gate 3 whose echo strength is level_at(t)."""
+    eng = MeshEngine(expected_nodes=2, profile={"frames": 64, "links": {}, "radar": RADAR_CAL})
+    for i in range(1, 201):
+        t = i * 0.1
+        energy = [20] * 16
+        energy[3] = level_at(t)
+        eng.feed_line(f"MMWAVE,{int(t * 1e6)},{_radar_frame_energy(energy)}", "p", now=t)
+        if i % 5 == 0:
+            eng.step(now=t)
+    return eng.activity["state"]
+
+
+def test_swinging_echo_is_motion_and_a_steady_one_is_not():
+    assert _swing_state(lambda t: 1500 if int(t / 2) % 2 else 300) == "MOVING"
+    assert _swing_state(lambda t: 800) == "STILL PRESENCE"
+    # fast flicker averages out inside each second: micro-motion, not walking
+    assert _swing_state(lambda t: 1000 if int(t * 10) % 2 else 600) == "STILL PRESENCE"
+
+
+def test_fluctuating_power_is_motion_without_any_calibration():
+    sim = mesh_sim.MeshSim(n_nodes=2, script=lambda t: (None, False))
+    eng = MeshEngine(expected_nodes=2)
+    for node, line, t in sim.lines_until(4.0):
+        if line.startswith("CSI_DATA"):
+            eng.feed_line(line, f"sim{node}", now=t)
+    eng.step(now=4.0)
+    link = next(iter(eng.links.values()))
+    assert link.rssi_std < 1.2 and not link.event
+    for i in range(len(link.rssi)):
+        link.rssi[i] += 6 * (i // 16 % 2)          # a body crossing the path
+    eng.step(now=4.0)
+    eng.step(now=4.0)
+    assert link.event
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

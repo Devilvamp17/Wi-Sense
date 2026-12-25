@@ -66,7 +66,11 @@ def radar_windows(rows: list) -> np.ndarray:
 def build_radar(recordings: list) -> dict | None:
     """Empty-room radar baseline: per-gate median and robust spread of energy."""
     w = [radar_windows(rows) for rows in recordings]
-    w = np.vstack([x for x in w if len(x)]) if any(len(x) for x in w) else np.empty((0, 16))
+    return radar_baseline(np.vstack([x for x in w if len(x)]) if any(len(x) for x in w) else np.empty((0, 16)))
+
+
+def radar_baseline(w: np.ndarray) -> dict | None:
+    """The baseline itself, from windows as made by ``radar_windows``."""
     if len(w) < RADAR_MIN_WINDOWS:
         return None
     med = np.median(w, axis=0)

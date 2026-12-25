@@ -42,6 +42,7 @@ from fastapi.responses import FileResponse, JSONResponse
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+from auto_calibrate import AutoCalibrator  # noqa: E402
 from mesh_engine import MeshEngine, STEP_S  # noqa: E402
 from mesh_sim import MeshSim  # noqa: E402
 
@@ -71,6 +72,9 @@ def parse_args(argv=None):
                     help="experimental: show live activity labels from har/activity_live.py's model")
     ap.add_argument("--profile", default=str(PROFILE),
                     help="link calibration from mesh_calibrate.py (live mode only)")
+    ap.add_argument("--auto-calibrate", action="store_true",
+                    help="ignore --profile and learn the room whenever the radar sees it empty "
+                         "(saved to logs/calibration/, never over --profile)")
     return ap.parse_args(argv)
 
 
@@ -253,7 +257,8 @@ class Runner:
         """
         with self.lock:
             if self.engine.mode == "demo":
-                self.engine = MeshEngine(expected_nodes=n, mode="demo")
+                self.engine = MeshEngine(expected_nodes=n, mode="demo",
+                                         auto=AutoCalibrator() if self.engine.auto else None)
                 self.sim = MeshSim(n_nodes=n)
                 self.sim_start = time.time()
             else:
@@ -337,20 +342,27 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     mode = "demo" if args.demo else "live"
     profile = None
-    if mode == "live" and pathlib.Path(args.profile).exists():
+    if args.auto_calibrate:
+        print("automatic calibration: leave the room empty for a few minutes", flush=True)
+    elif mode == "live" and pathlib.Path(args.profile).exists():
         profile = json.loads(pathlib.Path(args.profile).read_text())
         print(f"calibration: {args.profile} ({len(profile.get('links', {}))} links, "
               f"made {profile.get('created')})", flush=True)
     elif mode == "live":
         print("no calibration: links use the 45 s change detector until "
               "mesh_calibrate.py is run on an empty-room recording", flush=True)
-    engine = MeshEngine(expected_nodes=args.nodes, mode=mode, profile=profile)
+    engine = MeshEngine(expected_nodes=args.nodes, mode=mode, profile=profile,
+                        auto=AutoCalibrator() if args.auto_calibrate else None)
 
     log_path = None
     if mode == "live" and not args.no_log:
         LOGDIR.mkdir(exist_ok=True)
         stamp = dt.datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
         log_path = LOGDIR / f"{stamp}-mesh-session.jsonl"
+        if engine.auto:
+            cal_path = LOGDIR / "calibration" / f"{stamp}_auto_profile.json"
+            cal_path.parent.mkdir(exist_ok=True)
+            engine.auto.on_update = lambda p: cal_path.write_text(json.dumps(p, indent=2) + "\n")
     runner = Runner(engine, log_path)
     runner.reset_after = args.reset_after
     if args.activity_model:

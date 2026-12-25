@@ -508,7 +508,7 @@
       <label>ESP-01 ↔ ESP-02 <input id="d12" type="number" inputmode="decimal" step="0.01" min="0.3" max="30"></label>
       <label>ESP-01 ↔ ESP-03 <input id="d13" type="number" inputmode="decimal" step="0.01" min="0.3" max="30"></label>
       <label>ESP-02 ↔ ESP-03 <input id="d23" type="number" inputmode="decimal" step="0.01" min="0.3" max="30"></label>
-      <span class="hint">With 2 nodes only the first is used. ESP numbers follow the board MACs, lowest first.</span>
+      <span class="hint">With 2 nodes only the first is used. The radar board is ESP-01; the others follow by MAC, lowest first.</span>
     </div>
     <div class="choices">
       <button class="choice" data-n="2">
@@ -562,10 +562,10 @@ const nodeRadius = n => (n === 2 ? 4.6 : 6);
 let positionsM = [];          // metres, centred on the layout's centroid
 let scaleUPM = 3;             // scene units per metre
 const unitsPerM = () => scaleUPM;
-const LAYOUT_KEY = "mesh.layout.v3";
-// 2026-12-03 setup: the radar board (ESP-02) sits behind and between ESP-01
-// and ESP-03. Guessed, not measured; replace with tape measurements in setup.
-const DEFAULT_LAYOUT = { d12: 2.2, d13: 1.6, d23: 2.2 };
+const LAYOUT_KEY = "mesh.layout.v4";
+// 2026-12-24 setup, distances as stated by the owner: the radar board (ESP-01)
+// is 3.4 m from each outer board, and those are 2.4 m apart.
+const DEFAULT_LAYOUT = { d12: 3.4, d13: 3.4, d23: 2.4 };
 function layoutProblem(L, n) {
   const names = { d12: "ESP-01 to ESP-02", d13: "ESP-01 to ESP-03", d23: "ESP-02 to ESP-03" };
   for (const k of n === 2 ? ["d12"] : ["d12", "d13", "d23"]) {
@@ -1629,8 +1629,14 @@ function renderSensors(s, live, warm) {
   else if (anyEvent) setChip($("csi-chip"), "MOTION", "var(--hot)");
   else setChip($("csi-chip"), "NO MOTION", "var(--cyan)");
 
-  const cal = s.calibration, calLine = $("cal-line");
-  if (cal && cal.applied) {
+  const cal = s.calibration, calLine = $("cal-line"), auto = s.auto_calibration;
+  if (auto && auto.state !== "ready") {
+    const goal = auto.state === "learning" ? auto.first_s : auto.full_s;
+    const min = x => (x / 60).toFixed(1).replace(".0", "");
+    calLine.innerHTML = `<b style="color:var(--amber)">${auto.state === "learning" ? "Learning this room" : "Calibrated, still improving"}</b>: `
+      + `${min(Math.min(auto.collected_s, goal))} of ${min(goal)} empty minutes`
+      + (auto.room === "occupied" ? " · waiting for an empty room" : "");
+  } else if (cal && cal.applied) {
     const age = cal.age_min === null ? "" : ` ${cal.age_min < 1 ? "<1" : Math.round(cal.age_min)} min ago`;
     calLine.innerHTML = cal.stale
       ? `<b>Calibrated</b>${age}<span class="dbg"> · recalibrate if boards have moved</span>`
