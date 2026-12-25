@@ -64,6 +64,34 @@ room, and it has been tested live in one more.
 
 Code: `har/auto_calibrate.py`. Tests: `har/test_auto_calibrate.py`.
 
+### Standing still near the radar
+
+Close to the radar, a standing person's echo swings as much as a walker's, so
+the swing alone called them moving. It now counts only while the radar's
+distance reading also changes; three or more different distances at least 20 raw
+units (cm per the datasheet) apart within 6 s count as motion by themselves.
+
+Tested on one 30-minute standing take that the rule was not chosen on
+(2026-12-25, one person, one room). Share of time wrongly shown as moving:
+
+| Distance marked on the floor | Before | Now |
+|---|---|---|
+| 0.5 m | 81% | 6% |
+| 1 m | 48% | 3% |
+| 1.5 to 2.5 m | 0 to 3% | 0 to 1% |
+
+The 2026-12-24 walks still read as moving 97 to 99.8% of the time and the empty
+take as empty 100%. Not solved: at 3 m the standing person read as EMPTY 97% of
+the time, and small movements on the spot are untested.
+
+Code: `RADAR_PLACE_S` in `har/mesh_engine.py`. Tests: `har/test_mesh_engine.py`.
+
+### One curve per board
+
+Under "Wi-Fi motion", the dashboard draws each link to the USB board on its own,
+against its own threshold, besides the strongest link. The USB board has no
+Wi-Fi curve of its own; its row is the radar.
+
 ---
 
 ## Quick start

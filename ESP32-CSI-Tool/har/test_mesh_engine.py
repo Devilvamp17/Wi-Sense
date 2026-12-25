@@ -549,14 +549,17 @@ def test_sleep_zone_presence_uses_zone_energy_not_the_walkers_distance():
     assert run((9.0, 10.0)) == "AWAY"       # nobody's energy out there
 
 
-def _swing_state(level_at):
-    """Engine state after 20 s of a person at gate 3 whose echo strength is level_at(t)."""
+def _swing_state(level_at, dist_at=None):
+    """Engine state after 20 s of a person at gate 3 whose echo strength is level_at(t).
+
+    dist_at(t) is the distance the module reports; without it the module sees no target."""
     eng = MeshEngine(expected_nodes=2, profile={"frames": 64, "links": {}, "radar": RADAR_CAL})
     for i in range(1, 201):
         t = i * 0.1
         energy = [20] * 16
         energy[3] = level_at(t)
-        eng.feed_line(f"MMWAVE,{int(t * 1e6)},{_radar_frame_energy(energy)}", "p", now=t)
+        target = (0, 0) if dist_at is None else (1, dist_at(t))
+        eng.feed_line(f"MMWAVE,{int(t * 1e6)},{_radar_frame_energy(energy, *target)}", "p", now=t)
         if i % 5 == 0:
             eng.step(now=t)
     return eng.activity["state"]
@@ -567,6 +570,18 @@ def test_swinging_echo_is_motion_and_a_steady_one_is_not():
     assert _swing_state(lambda t: 800) == "STILL PRESENCE"
     # fast flicker averages out inside each second: micro-motion, not walking
     assert _swing_state(lambda t: 1000 if int(t * 10) % 2 else 600) == "STILL PRESENCE"
+
+
+def test_swinging_echo_at_one_held_distance_is_standing_still():
+    swinging = lambda t: 1500 if int(t / 2) % 2 else 300
+    assert _swing_state(swinging, lambda t: 129) == "STILL PRESENCE"      # 0.5 m, 2026-12-25
+    assert _swing_state(swinging, lambda t: 129 + 30 * (int(t / 2) % 2)) == "MOVING"
+
+
+def test_changing_distance_is_motion_without_a_swinging_echo():
+    assert _swing_state(lambda t: 800, lambda t: 390 + 25 * (int(t / 1.5) % 4)) == "MOVING"
+    # two distances taking turns is the module switching targets, not a walk
+    assert _swing_state(lambda t: 800, lambda t: 325 if int(t / 2) % 2 else 105) == "STILL PRESENCE"
 
 
 def test_fluctuating_power_is_motion_without_any_calibration():

@@ -86,6 +86,15 @@ RADAR_SWING_MIN = 0.45
 RADAR_SWING_GATES = slice(1, 9)
 RADAR_SWING_FLOOR = 20.0       # raw energy of a silent gate
 RADAR_SWING_REPORTS = 4        # needed in each second
+# Close to the radar a standing person's echo swings as much as a walker's
+# (2026-12-25, 0.5 m: median 0.71, over the limit 79% of the time). But the
+# module holds one distance for anyone who stays in place, so a swing counts
+# only while the distance has changed. The other way round, a walker far from
+# the radar hardly swings (3.9 m: median 0.25) but does change distance: that
+# many different distances, this far apart, is motion without a swing.
+RADAR_PLACE_S = 6.0
+RADAR_PLACES = 3
+RADAR_PLACES_SPREAD = 20       # raw units, cm per the datasheet
 # A walking person makes the received power fluctuate. Standard deviation of
 # RSSI over the N_FRAMES window, in dB: needs no calibration, and unlike a low
 # rank it does not fire on someone standing in the path. Same recordings:
@@ -304,7 +313,7 @@ class MeshEngine:
                         self.auto.add_radar(now, reading.energy)
                 while self.radar_energy and self.radar_energy[0][0] < now - RADAR_WIN_S:
                     self.radar_energy.popleft()
-                while self.radar_track and self.radar_track[0][0] < now - RADAR_MOVE_S:
+                while self.radar_track and self.radar_track[0][0] < now - max(RADAR_MOVE_S, RADAR_PLACE_S):
                     self.radar_track.popleft()
         elif line.startswith("MESH_NODE,"):
             mac = line.split(",")[1].strip()
@@ -366,6 +375,10 @@ class MeshEngine:
                 return None
             means.append(np.log(np.asarray(e, float)[:, RADAR_SWING_GATES] + RADAR_SWING_FLOOR).mean(axis=0))
         return float(np.std(means, axis=0).max())
+
+    def radar_places(self, now: float) -> set:
+        """The different distances the module gave a target in the last RADAR_PLACE_S."""
+        return {dist for t, present, dist in self.radar_track if present and t >= now - RADAR_PLACE_S}
 
     def radar_motion(self, now: float) -> tuple:
         """(moving, distance std) from the last RADAR_MOVE_S of readings."""
@@ -436,7 +449,11 @@ class MeshEngine:
             self.radar_last_seen = now
         radar_present = self.radar_present(now)
         swing = self.radar_swing(now) if radar_present else None
-        self.swing_run = self.swing_run + 1 if swing is not None and swing >= RADAR_SWING_MIN else 0
+        places = self.radar_places(now)
+        # no distance at all: the module has lost the target, so the swing decides alone
+        swings = swing is not None and swing >= RADAR_SWING_MIN and len(places) != 1
+        travels = radar_present and len(places) >= RADAR_PLACES and max(places) - min(places) >= RADAR_PLACES_SPREAD
+        self.swing_run = self.swing_run + 1 if swings or travels else 0
         self.since_swing = 0.0 if self.swing_run >= ACTIVE_RUN else self.since_swing + self.step_s
         # held like a link's motion: a turn at the end of a lap is not standing still
         radar_moving = self.radar_motion(now)[0] or (radar_present and self.since_swing <= MOVING_HOLD_S)

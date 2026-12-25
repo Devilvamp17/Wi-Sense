@@ -91,6 +91,11 @@
   .sensor .about, #fusion { display: none; }
   .sensor .sees b { color: #b9c3cf; font-weight: 500; }
   .sensor canvas { display: block; width: 100%; height: 78px; margin-top: 10px; }
+  #link-charts { display: flex; gap: 10px; margin-top: 8px; }
+  .sensor .linkchart { flex: 1; min-width: 0; }
+  .sensor .linkchart .row { font-size: 11px; color: var(--text); white-space: nowrap; gap: 4px; }
+  .sensor .linkchart .now { font-size: 10px; color: var(--dim); }
+  .sensor .linkchart canvas { height: 34px; margin-top: 3px; }
   .axis { display: flex; justify-content: space-between; font-size: 10px; color: #5b6573; margin-top: 3px; }
   .reading { font-size: 13px; margin-top: 6px; color: var(--text); }
   .reading .u { color: var(--dim); font-size: 10px; }
@@ -247,6 +252,8 @@
   @media (max-height: 800px) {
     #fusion, .sensor .sees, #gates, #gates-axis { display: none; }
     .sensor canvas { height: 36px; }
+    #link-charts { margin-top: 4px; }
+    .sensor .linkchart canvas { height: 20px; }
   }
   @media (max-height: 660px) { #sensors { display: none; } }
   @media (max-width: 760px) {
@@ -307,10 +314,11 @@
       <div class="sees" id="cal-line">—</div>
       <canvas id="csi-chart" aria-label="Wi-Fi motion score, last 2 minutes"></canvas>
       <div class="axis"><span>−2 min</span><span>strongest link vs its threshold</span><span>now</span></div>
+      <div id="link-charts"></div>
     </div>
 
     <div class="sensor">
-      <div class="row"><span class="name">mmWave radar</span><span class="chip" id="radar-chip">—</span></div>
+      <div class="row"><span class="name" id="radar-name">mmWave radar</span><span class="chip" id="radar-chip">—</span></div>
       <div class="sees about">Sees a person <b>even when still</b> (breathing-scale movement) and how far away. One target, ~±45° cone.</div>
       <div class="reading" id="radar-reading">—</div>
       <canvas id="radar-chart" aria-label="Radar presence and distance, last 2 minutes"></canvas>
@@ -1526,6 +1534,18 @@ const STARVED_RATE = 10;        // frames/s: mesh_engine.MIN_FRAMES (40) per 4 s
 let hist = [];
 let lastUptime = -1;
 
+// one entry per pair of boards, the stronger direction of the two; boards by name
+function linkPairs(s) {
+  const pairs = {};
+  for (const l of s.links) {
+    const key = [l.rx_id, l.tx_id].sort().join("|");
+    const z = l.live && l.warm >= 1 ? (l.score ?? Math.abs(l.z)) : null, old = pairs[key];
+    pairs[key] = { z: old && old.z !== null ? Math.max(old.z, z ?? old.z) : z,
+                   ev: !!((old && old.ev) || l.event), live: !!((old && old.live) || l.live) };
+  }
+  return pairs;
+}
+
 function pushHistory(s) {
   if (s.uptime_s < lastUptime) hist = [];   // server restarted or demo re-seeded
   lastUptime = s.uptime_s;
@@ -1534,6 +1554,7 @@ function pushHistory(s) {
     // each link's score is on one scale: 3.0 is that link's own threshold
     z: warmLinks.length ? Math.max(...warmLinks.map(l => l.score ?? Math.abs(l.z))) : null,
     ev: s.links.some(l => l.event),
+    pairs: linkPairs(s),
     rp: s.radar ? (s.radar.present ? 1 : 0) : null,
     rd: s.radar && s.radar.present ? s.radar.distance_raw / 100 : null,
   });
@@ -1567,28 +1588,55 @@ function yLabels(g, w, items) {
   }
 }
 
-function drawCsiChart() {
-  const p = prepCanvas($("csi-chart")); if (!p) return;
+// of(d) picks the { z, ev } to plot from a history entry
+function drawScoreChart(canvas, of, compact) {
+  const p = prepCanvas(canvas); if (!p) return;
   const [g, w, h] = p, zmin = -2, zmax = 9;
   const y = z => h - (Math.min(Math.max(z, zmin), zmax) - zmin) / (zmax - zmin) * h;
   g.strokeStyle = "rgba(255,255,255,0.04)";
   for (const z of [0, 6]) { g.beginPath(); g.moveTo(0, y(z)); g.lineTo(w, y(z)); g.stroke(); }
-  const labels = [[y(ENTER_Z) - 4, "threshold"], [y(6) - 4, "2×"]];
+  const labels = compact ? [] : [[y(ENTER_Z) - 4, "threshold"], [y(6) - 4, "2×"]];
   const step = w / (HISTORY - 1);
-  hist.forEach((d, i) => { if (d.ev) { g.fillStyle = "rgba(255,106,42,0.22)"; g.fillRect(xAt(i, w) - step / 2, 0, step + 0.5, h); } });
+  hist.forEach((d, i) => { if (of(d).ev) { g.fillStyle = "rgba(255,106,42,0.22)"; g.fillRect(xAt(i, w) - step / 2, 0, step + 0.5, h); } });
   g.strokeStyle = "rgba(255,255,255,0.06)"; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(w, y(0)); g.stroke();
   g.setLineDash([3, 3]); g.strokeStyle = "rgba(255,106,42,0.7)";
   g.beginPath(); g.moveTo(0, y(ENTER_Z)); g.lineTo(w, y(ENTER_Z)); g.stroke(); g.setLineDash([]);
-  if (!hist.some(d => d.z !== null)) { yLabels(g, w, labels); return emptyNote(g, w, h, "no warmed-up link yet"); }
+  if (!hist.some(d => of(d).z !== null)) { yLabels(g, w, labels); return compact ? undefined : emptyNote(g, w, h, "no warmed-up link yet"); }
   g.strokeStyle = "#7fe3ff"; g.lineWidth = 1.4; g.beginPath();
   let pen = false;
   hist.forEach((d, i) => {
-    if (d.z === null) { pen = false; return; }
-    pen ? g.lineTo(xAt(i, w), y(d.z)) : g.moveTo(xAt(i, w), y(d.z));
+    const z = of(d).z;
+    if (z === null) { pen = false; return; }
+    pen ? g.lineTo(xAt(i, w), y(z)) : g.moveTo(xAt(i, w), y(z));
     pen = true;
   });
   g.stroke();
   yLabels(g, w, labels);
+}
+
+// Every pair of boards on its own. Wi-Fi is measured between two boards, so a
+// curve belongs to a pair; the board without the radar gives it its name.
+const NO_PAIR = { z: null, ev: false, live: false };
+let shownPairs = "";
+function drawLinkCharts(s) {
+  const radarId = s.radar && s.radar.node_id, now = hist.length ? hist[hist.length - 1].pairs : {};
+  const keys = [...new Set(hist.flatMap(d => Object.keys(d.pairs)))].sort();
+  const box = $("link-charts");
+  if (keys.join() + radarId !== shownPairs) {
+    shownPairs = keys.join() + radarId;
+    box.innerHTML = keys.map(k => {
+      const [a, b] = k.split("|"), [own, other] = a === radarId ? [b, a] : [a, b];
+      const name = other === radarId ? own : `${own.replace("ESP-", "")} ↔ ${other.replace("ESP-", "")}`;
+      return `<div class="linkchart" title="Wi-Fi between ${esc(own)} and ${esc(other)}, against its own threshold"><div class="row"><span>${esc(name)}</span>`
+        + `<span class="now"></span></div><canvas aria-label="Wi-Fi motion score, ${esc(own)} to ${esc(other)}, last 2 minutes"></canvas></div>`;
+    }).join("");
+  }
+  keys.forEach((k, i) => {
+    const el = box.children[i], d = now[k] || NO_PAIR, label = el.querySelector(".now");
+    label.textContent = !d.live ? "no signal" : d.z === null ? "warming" : d.ev ? "motion" : "quiet";
+    label.style.color = d.live && d.ev ? "var(--hot)" : "";
+    drawScoreChart(el.querySelector("canvas"), h => h.pairs[k] || NO_PAIR, true);
+  });
 }
 
 function drawRadarChart(status) {
@@ -1667,7 +1715,9 @@ function renderSensors(s, live, warm) {
     setChip($("radar-chip"), "NOT CONNECTED", "var(--grey)");
     reading.textContent = "No radar data reaches this laptop yet.";
   }
-  drawCsiChart();
+  $("radar-name").textContent = r && r.node_id ? `${r.node_id} · mmWave` : "mmWave radar";
+  drawScoreChart($("csi-chart"), d => d, false);
+  drawLinkCharts(s);
   drawRadarChart(status);
 
   // light the cell that produced the verdict
