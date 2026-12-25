@@ -1,0 +1,15 @@
+occupancy thresholds (profile): eig_ratio_3 < 0.277 or effective_rank > 28.01
+occupancy references: 3 labelled empty, 2 people, 4 people
+waiting for CSI ...
+locked to 1C:C3:AB:D2:29:F8, layout 'shifted' -> 48 data bins
+
+rank dashboard on http://0.0.0.0:8001   (Ctrl-C to stop)
+logging to /Users/amriteshbhardwaj/Coding-Projects/capstone/logs/2026-08-22T05-31-47-rank-session.csv
+05:34:38 watchdog: no new rows for 45s, restarting
+occupancy thresholds (profile): eig_ratio_3 < 0.277 or effective_rank > 28.01
+occupancy references: 3 labelled empty, 2 people, 4 people
+waiting for CSI ...
+locked to 1C:C3:AB:D2:29:F8, layout 'shifted' -> 48 data bins
+
+rank dashboard on http://0.0.0.0:8001   (Ctrl-C to stop)
+logging to /Users/amriteshbhardwaj/Coding-Projects/capstone/logs/2026-08-22T05-34-47-rank-session.csv

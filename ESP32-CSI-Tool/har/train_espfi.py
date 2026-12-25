@@ -19,8 +19,9 @@ Two differences from our own captures, both handled here:
     particular features are internally consistent but not physically
     calibrated. Everything else is rate-free.
 
-The official split is session-disjoint (test = session 3-1, train = 3-2..3-8),
-which is already leakage-free at the session level. We additionally report
+The official split is person-disjoint (file names are scenario-participant-
+activity-trial: test = participant 1, train = participants 2-8, all in
+scenario 3), which is already leakage-free at the person level. We additionally report
 per-file voting, which is the setting the dataset authors classify in.
 """
 
@@ -163,7 +164,7 @@ def main(argv=None) -> int:
     predictions = np.asarray(model.predict(Xte)).astype(str)
     yte = yte.astype(str)
 
-    window_accuracy = report("PER-WINDOW, session-disjoint test set (3-1)",
+    window_accuracy = report("PER-WINDOW, person-disjoint test set (participant 1)",
                              yte, predictions, labels)
 
     # Per-file majority vote: the setting the dataset authors classify in.
@@ -179,7 +180,7 @@ def main(argv=None) -> int:
     print(f"\n  majority-class baseline: {chance:.1%}")
     print(f"  per-window {window_accuracy:.1%} ({window_accuracy - chance:+.1%}) | "
           f"per-file {file_accuracy:.1%} ({file_accuracy - chance:+.1%})")
-    print("\n  Test files come from a session never seen in training, so this is "
+    print("\n  Test files come from a person never seen in training, so this is "
           "a\n  leakage-free number and can be quoted.")
     return 0
 

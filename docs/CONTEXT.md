@@ -186,7 +186,9 @@ checked exhaustively, not assumed.
 
 `AutoSmartGroup/ESP-Fi-HAR` — the one public dataset our pipeline consumes
 directly. Commodity ESP32, amplitude only, `CSIamp` of shape (950, 52),
-7 activities, 4 environments, 560 `.mat` files, session-disjoint official split.
+7 activities, 560 `.mat` files, all from scenario 3 (meeting room; the paper
+describes 4 rooms). File names are scenario-participant-activity-trial, so the
+official split is **person-disjoint**: test = participant 1, train = participants 2-8.
 
 - Its 52 subcarriers are 48 data + 4 pilot; our recordings drop pilots to 48.
 - **The dataset documents no sample rate** anywhere. Band-power features use a
@@ -200,7 +202,7 @@ directly. Commodity ESP32, amplitude only, `CSIamp` of shape (950, 52),
 
 | Decision | Reason |
 |---|---|
-| Random forest on window features is the **demo** model, not the LSTM | Head-to-head on the published ESP-Fi dataset: RF 90.0% vs LSTM 65.0% per-file (4 classes, session-disjoint). The gap holds at 3× the data and after 150 epochs. |
+| Random forest on window features is the **demo** model, not the LSTM | Head-to-head on the published ESP-Fi dataset: RF 90.0% vs LSTM 65.0% per-file (4 classes, person-disjoint). The gap holds at 3× the data and after 150 epochs. |
 | LSTM kept anyway | The capstone follows an LSTM paper, and the measured RF-vs-LSTM gap is itself a finding — see `RESULTS.md` §7.3. |
 | Scope live demo to 3 classes (`empty`/`sitting`/`walking`) | ESP-Fi confirms the ceiling: gross motion 80–100% recall, postural/small motion 20–40%. |
 | Presence via calibrated threshold, not a model | Needs no training and recalibrates in 15 s, so it survives a room change. Activity classification does not. |
@@ -263,9 +265,13 @@ Quote only these:
 - Leave-one-take-out or session-disjoint accuracy, always with the
   majority-class baseline beside it.
 - ESP-Fi HAR gross motion (`walk`/`turn`/`fall`/`run`): **90.0% per-file /
-  66.7% per-window**, session-disjoint, baseline 25.0%. ← headline
+  66.7% per-window**, person-disjoint, baseline 25.0%. ← headline
 - ESP-Fi HAR all 7 activities: **64.3% per-file / 41.7% per-window**,
-  baseline 14.3%.
+  baseline 14.3%. That is one test person, who suits this pipeline: over the
+  7 training people left out in turn (490 files) it is 53.9%.
+- ESP-Fi all 7 activities, leave-one-person-out (490 files, 2026-12-05):
+  MultiRocket on relative amplitude **74.7%** vs 53.9% for the pipeline above
+  (p < 0.001; `har/espfi_v2.py`, `har/espfi_v2_round2.py`).
 - Presence detection: calibrated threshold, recalibrates in 15 s.
 
 State the class subset whenever quoting 90.0%. Reporting it as "our system is

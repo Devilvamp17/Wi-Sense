@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tactical Map</title>
+<title>Tactical Map · Wi-Fi + mmWave sensing</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='4' fill='%237fe3ff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #040507;
-    --panel: rgba(10, 12, 17, 0.62);
-    --line: rgba(255, 255, 255, 0.07);
+    --panel: rgba(9, 11, 15, 0.78);
+    --line: rgba(255, 255, 255, 0.08);
     --text: #d4dbe4;
-    --dim: #6b7584;
+    --dim: #8b95a5;
     --faint: #2c3440;
     --cyan: #7fe3ff;
     --amber: #ffb547;
@@ -21,63 +22,82 @@
     --green: #39e29b;
     --grey: #4a5566;
     --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font-family: var(--mono); overflow: hidden; -webkit-font-smoothing: antialiased; }
+    font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1; }
   #stage { position: fixed; inset: 0; }
   #stage canvas { display: block; }
 
   /* map grid annotations, as on a chart */
-  .gridcols, .gridrows { position: fixed; pointer-events: none; color: var(--faint);
+  .gridcols, .gridrows { display: none !important; position: fixed; pointer-events: none; color: var(--faint);
     font-size: 11px; letter-spacing: 0.1em; }
   .gridcols { top: 14px; left: 56px; right: 56px; display: flex; justify-content: space-between; }
   .gridrows { top: 70px; bottom: 70px; left: 14px; display: flex; flex-direction: column;
     justify-content: space-between; }
 
   .panel { position: fixed; z-index: 2; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-  .label { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
+    border-radius: 12px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .label { font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  .mono, .num { font-family: var(--mono); }
+  body:not(.details) .dbg { display: none !important; }
 
   /* left and right columns stack their panels, so heights never collide */
-  .col { position: fixed; top: 40px; width: 330px; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
+  .col { position: fixed; top: 32px; width: 320px; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
   .col > .panel { position: static; }
-  #leftcol { left: 40px; bottom: 36px; }      /* title, sensors, nodes: stacked, never overlapping */
+  #leftcol { left: 32px; bottom: 32px; }      /* title, sensors, nodes: stacked, never overlapping */
   #sensors { min-height: 0; overflow: auto; }
   #nodes { margin-top: auto; flex: none; }
-  #rightcol { right: 40px; }
+  #rightcol { right: 32px; bottom: 76px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a3340 transparent; }  /* ends above #tools */
+  body.details #rightcol { width: 400px; }
 
-  #title { padding: 12px 16px 11px; }
-  #title h1 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: 0.32em; color: #f1f5f9; }
-  #title .sub { margin-top: 6px; font-size: 11px; letter-spacing: 0.14em; color: var(--dim); }
-  .badge { display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 11px;
-    letter-spacing: 0.16em; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); }
+  #title { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #title h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: #f1f5f9; }
+  #title .sub { margin-top: 3px; font-size: 12px; color: var(--dim); }
+  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.06em; padding: 4px 9px; border-radius: 999px; border: 1px solid currentColor; flex: none; }
   .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
 
-  #activity { padding: 14px 16px; }
+  #activity { padding: 16px 18px 14px; border-left: 3px solid var(--state, var(--line)); transition: border-color 0.4s; }
+  #headline { font-size: 14px; font-weight: 500; color: #e6edf5; margin-top: 2px; }
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  #state { margin: 10px 0 4px; font-size: 27px; font-weight: 600; letter-spacing: 0.08em;
+  #state { margin: 8px 0 4px; font-size: 32px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1;
     transition: color 0.4s; }
-  #detail { font-size: 12px; color: var(--dim); min-height: 16px; }
-  #for { font-size: 11px; color: var(--dim); margin-top: 3px; }
-  #people { font-size: 11px; color: var(--dim); margin-top: 8px; letter-spacing: 0.06em; }
-  #people b { color: var(--text); font-weight: 500; letter-spacing: 0.18em; margin-right: 8px; }
+  #detail { font-size: 12px; color: var(--dim); min-height: 16px; line-height: 1.45; margin-top: 2px; }
+  #actmodel { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 12px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #actmodel[hidden] { display: none; }
+  #actmodel b { font-size: 15px; letter-spacing: .04em; }
+  #activity .stat .h { display: none; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 14px; background: var(--line);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stat { background: rgba(9, 11, 15, 0.9); padding: 10px 12px; }
+  .stat .v { display: block; margin-top: 4px; font-family: var(--mono); font-size: 24px; font-weight: 600;
+    color: #f1f5f9; line-height: 1.1; }
+  .stat .h { display: block; margin-top: 3px; font-size: 11px; color: var(--dim); }
   .bar { height: 3px; background: var(--faint); border-radius: 2px; overflow: hidden; margin-top: 10px; }
   .bar > i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width 0.4s; }
-  .sect { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+  .sect { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
   /* sensors panel: what each sensor sees, side by side */
-  #sensors { padding: 12px 16px 14px; }
-  .sensor { margin-top: 10px; }
-  .sensor + .sensor { border-top: 1px solid var(--line); padding-top: 10px; }
-  .sensor .name { font-size: 12px; font-weight: 500; letter-spacing: 0.16em; color: var(--text); }
-  .chip { font-size: 10px; letter-spacing: 0.16em; padding: 2px 7px; border-radius: 5px; border: 1px solid currentColor;
-    white-space: nowrap; }
-  .sensor .sees { font-size: 11px; line-height: 1.5; color: var(--dim); margin-top: 4px; }
+  #sensors { padding: 14px 16px 16px; }
+  .sensor { margin-top: 12px; }
+  .sensor + .sensor { border-top: 1px solid var(--line); padding-top: 12px; }
+  .sensor .name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chip { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .sensor .sees { font-size: 12px; line-height: 1.5; color: var(--dim); margin-top: 4px; }
+  .sensor .about, #fusion { display: none; }
   .sensor .sees b { color: #b9c3cf; font-weight: 500; }
-  .sensor canvas { display: block; width: 100%; height: 46px; margin-top: 8px; }
-  .axis { display: flex; justify-content: space-between; font-size: 9px; color: var(--faint); margin-top: 2px;
-    letter-spacing: 0.08em; }
-  .reading { font-size: 12px; margin-top: 6px; color: var(--text); }
+  .sensor canvas { display: block; width: 100%; height: 78px; margin-top: 10px; }
+  #link-charts { display: flex; gap: 10px; margin-top: 8px; }
+  .sensor .linkchart { flex: 1; min-width: 0; }
+  .sensor .linkchart .row { font-size: 11px; color: var(--text); white-space: nowrap; gap: 4px; }
+  .sensor .linkchart .now { font-size: 10px; color: var(--dim); }
+  .sensor .linkchart canvas { height: 34px; margin-top: 3px; }
+  .axis { display: flex; justify-content: space-between; font-size: 10px; color: #5b6573; margin-top: 3px; }
+  .reading { font-size: 13px; margin-top: 6px; color: var(--text); }
   .reading .u { color: var(--dim); font-size: 10px; }
   #fusion { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
   #fusion table { width: 100%; border-collapse: separate; border-spacing: 3px; margin-top: 6px; font-size: 9.5px;
@@ -91,40 +111,77 @@
   #gates { display: flex; gap: 2px; align-items: flex-end; height: 22px; margin-top: 8px; }
   #gates i { flex: 1; background: var(--amber); opacity: 0.85; min-height: 1px; border-radius: 1px;
     transition: height 0.25s; }
-  #gates-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--faint);
+  #gates-axis { display: flex; justify-content: space-between; font-size: 10px; color: #5b6573;
     margin-top: 3px; }
-  #log { margin-top: 6px; font-size: 11px; line-height: 1.75; color: var(--dim); }
+  #log { margin-top: 6px; font-size: 12px; line-height: 1.8; color: var(--dim); }
+  #log .t { font-family: var(--mono); font-size: 11px; display: inline-block; width: 84px; color: #5b6573; white-space: nowrap; }
   #log b { font-weight: 500; }
 
-  #links { padding: 12px 16px; }
-  #links table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; }
+  #links { padding: 14px 16px; }
+  #links table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
   #links td { padding: 3px 0; white-space: nowrap; }
-  #links td.n { text-align: right; color: var(--dim); padding-left: 10px; }
+  #links td.n { text-align: right; color: var(--dim); padding-left: 6px; font-family: var(--mono); font-size: 11px; }
   #links .zbar { width: 46px; height: 4px; background: var(--faint); border-radius: 2px; overflow: hidden; }
   #links .zbar i { display: block; height: 100%; width: 0; transition: width 0.4s, background 0.4s; }
+  #links td.n span.dbg { display: block; font-size: 10.5px; line-height: 1.2; }   /* Details: reading above its bar, so the table fits */
 
-  #nodes { padding: 12px 16px 10px; }
+  #nodes { padding: 14px 16px 12px; }
   #nodes .head { display: flex; justify-content: space-between; }
   #nodelist { margin-top: 8px; }
-  .node { display: grid; grid-template-columns: 60px 1fr auto 10px; gap: 10px; align-items: center;
-    font-size: 12px; padding: 4px 0; border-left: 1px solid var(--line); padding-left: 10px; }
-  .node .mac { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
-  .node .st { color: var(--dim); font-size: 10px; letter-spacing: 0.12em; }
+  .node { display: grid; grid-template-columns: 60px 1fr auto 8px; gap: 10px; align-items: center;
+    font-size: 12.5px; padding: 5px 0; }
+  .node .mac { color: var(--dim); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node .st { color: var(--dim); font-size: 11px; }
 
-  #modes { left: 50%; transform: translateX(-50%); bottom: 36px; padding: 5px; display: flex; gap: 4px;
-    border-radius: 12px; }
-  button { font-family: var(--mono); font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase;
-    color: var(--dim); background: transparent; border: 0; padding: 9px 16px; border-radius: 8px;
+  #bottom { position: fixed; left: 368px; right: 368px; margin: 0 auto; max-width: 760px; bottom: 24px; z-index: 2;
+    display: flex; flex-direction: column; gap: 10px; align-items: center; }   /* between the columns: 32 + 320 + 16 */
+  body.details #bottom { right: 448px; }                                        /* the right column is 400 px wide in Details */
+  #bottom > .panel { position: static; }
+  #modes { padding: 4px; display: flex; gap: 2px; border-radius: 12px; align-items: center; }
+  #modes .label { padding: 0 10px 0 8px; }
+  #playback { width: 100%; padding: 12px 16px 10px; }
+  #playback .row { align-items: center; }
+  .seg { display: inline-flex; gap: 2px; }
+  .seg button { padding: 4px 10px; font-size: 11.5px; }
+  #pb-live.on { color: var(--green); }
+  #pb-time { font-family: var(--mono); font-size: 12px; color: var(--text); }
+  #pb-time.replay { color: var(--amber); }
+  #ribbon-wrap { position: relative; height: 26px; margin-top: 10px; }
+  #ribbon { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 5px; }
+  #scrub { position: absolute; inset: -6px 0; width: 100%; height: 38px; margin: 0; background: transparent;
+    -webkit-appearance: none; appearance: none; cursor: pointer; }
+  #scrub::-webkit-slider-runnable-track { height: 38px; background: transparent; }
+  #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 3px; height: 38px; background: #f1f5f9;
+    border-radius: 2px; box-shadow: 0 0 0 3px rgba(241,245,249,0.18); }
+  #scrub::-moz-range-thumb { width: 3px; height: 38px; background: #f1f5f9; border: 0; border-radius: 2px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  #kpis { padding: 14px 16px; }
+  #rest { padding: 14px 16px; }
+  #rest-label { font-size: 22px; font-weight: 700; letter-spacing: 0.01em; margin-top: 8px; }
+  #rest-line { font-size: 12.5px; color: var(--text); margin-top: 4px; }
+  #rest-note { font-size: 11px; color: var(--dim); margin-top: 6px; line-height: 1.4; }
+  .kgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .kgrid .v { display: block; font-family: var(--mono); font-size: 20px; font-weight: 600; color: #f1f5f9; }
+  .kgrid .h { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
+  #links th { font-weight: 500; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: #5b6573;
+    text-align: right; padding: 0 0 4px 6px; }
+  #links th:first-child { text-align: left; padding-left: 0; }
+  #links td.zone { cursor: pointer; }
+  #links td.zone:hover { color: var(--cyan); }
+  #links td.zone .sub { display: block; font-size: 10.5px; color: var(--dim); font-family: var(--mono); }
+  .tag.ruler { font-family: var(--mono); font-size: 10px; font-weight: 500; color: #6b7584; letter-spacing: 0; transform: translate(-50%, 0); }
+  button { font-family: var(--sans); font-size: 12.5px; font-weight: 500; letter-spacing: 0;
+    color: var(--dim); background: transparent; border: 0; padding: 8px 14px; border-radius: 8px;
     cursor: pointer; transition: color 0.2s, background 0.2s; }
   button:hover { color: var(--text); }
   button.on { color: #f8fafc; background: rgba(255, 255, 255, 0.08); }
   button:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
 
-  #tools { right: 40px; bottom: 36px; display: flex; gap: 8px; background: none; border: 0;
+  #tools { right: 32px; bottom: 32px; display: flex; gap: 8px; background: none; border: 0;
     backdrop-filter: none; -webkit-backdrop-filter: none; }
   #tools button { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 
-  #info { right: 40px; bottom: 92px; width: 400px; padding: 16px 18px; font-size: 12px; line-height: 1.6;
+  #info { right: 32px; bottom: 88px; width: 400px; padding: 16px 18px; font-size: 12.5px; line-height: 1.6;
     color: #aab3c0; display: none; }
   #info.show { display: block; }
   #info p { margin: 8px 0 0; }
@@ -163,16 +220,18 @@
   @media (max-width: 520px) { .dims { grid-template-columns: 1fr; } }
   #setup-err { margin-top: 14px; font-size: 12px; color: var(--hot); }
   #setup-err[hidden] { display: none; }
-  .mini { font-size: 10px; letter-spacing: 0.18em; padding: 2px 6px; border-radius: 5px;
+  .mini { font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-left: 6px; text-transform: none;
     border: 1px solid var(--line); }
   @media (max-width: 520px) { .choices { grid-template-columns: 1fr; } .choice svg { height: 54px; } }
 
-  body.info-open #links { display: none; }
+  body.info-open #links, body.info-open #nodes { display: none; }
   .tag { position: fixed; z-index: 1; pointer-events: none; transform: translate(-50%, -100%); text-align: center;
-    font-size: 11px; letter-spacing: 0.16em; white-space: nowrap; text-shadow: 0 0 8px #000; }
-  .tag .s { display: block; font-size: 9px; color: var(--dim); margin-top: 2px; letter-spacing: 0.18em; }
-  .tag.event { color: var(--hot); font-weight: 600; font-size: 12px; letter-spacing: 0.22em; }
-  .tag.target { color: var(--amber); font-weight: 600; font-size: 11px; letter-spacing: 0.2em; }
+    font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+  .tag .s { display: block; font-size: 10px; font-weight: 500; color: var(--dim); margin-top: 1px; letter-spacing: 0.04em; }
+  .tag.event { color: var(--hot); font-size: 11.5px; }
+  body:not(.details) .tag.event, body:not(.details) .tag .s.role { display: none !important; }
+  #resets { margin-top: 6px; font-size: 11px; color: var(--amber); }
+  .tag.target { color: var(--amber); font-size: 11.5px; }
 
   /* findings: a readable card for whoever is watching the demo */
   #findings { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
@@ -193,6 +252,8 @@
   @media (max-height: 800px) {
     #fusion, .sensor .sees, #gates, #gates-axis { display: none; }
     .sensor canvas { height: 36px; }
+    #link-charts { margin-top: 4px; }
+    .sensor .linkchart canvas { height: 20px; }
   }
   @media (max-height: 660px) { #sensors { display: none; } }
   @media (max-width: 760px) {
@@ -204,7 +265,8 @@
     #activity .sect { display: none; }
     #state { font-size: 20px; margin: 6px 0 2px; }
     #nodes { display: none; }
-    #modes { bottom: 16px; left: 16px; right: 16px; transform: none; justify-content: center; }
+    #bottom { bottom: 16px; left: 16px; right: 16px; transform: none; width: auto; min-width: 0; }
+    #playback { display: none; }
     #modes button { padding: 8px 8px; font-size: 10px; letter-spacing: 0.1em; }
     #tools, #info { display: none !important; }
   }
@@ -218,30 +280,51 @@
 
 <div id="leftcol" class="col">
   <div id="title" class="panel">
-    <h1>TACTICAL MAP</h1>
-    <div class="sub" id="subtitle">CSI MESH · ESP-NOW · CH —</div>
+    <div>
+      <h1>Tactical Map</h1>
+      <div class="sub" id="subtitle">Wi-Fi mesh + mmWave radar</div>
+    </div>
     <div class="badge" id="mode"><span class="dot"></span><span>CONNECTING</span></div>
   </div>
 
+  <div id="kpis" class="panel">
+    <div class="row"><span class="label">Activity</span><span class="label" id="kpi-win">last hour</span></div>
+    <div class="kgrid">
+      <div><span class="v" id="k-occ">—</span><span class="h">occupied</span></div>
+      <div><span class="v" id="k-ev">—</span><span class="h">motion events</span></div>
+      <div><span class="v" id="k-last">—</span><span class="h">since motion</span></div>
+    </div>
+  </div>
+
+  <div id="rest" class="panel">
+    <div class="row"><span class="label">Rest · <span id="rest-zone">whole room</span>
+      <button id="rest-zone-btn" class="mini" title="Where the bed is, in metres from the radar">Zone</button></span>
+      <span class="label">radar</span></div>
+    <div id="rest-label">—</div>
+    <div id="rest-line"></div>
+    <div id="rest-note">Reads the zone, not a person: with several people in it, one moving reads as awake. Lying still awake looks like sleep.</div>
+  </div>
+
   <div id="sensors" class="panel">
-    <span class="label">Sensors · what each one sees</span>
+    <span class="label">Sensors</span>
 
     <div class="sensor">
-      <div class="row"><span class="name">WI-FI CSI</span><span class="chip" id="csi-chip">—</span></div>
-      <div class="sees">Sees <b>movement</b> between the nodes. Blind to people sitting still.</div>
+      <div class="row"><span class="name">Wi-Fi motion</span><span class="chip" id="csi-chip">—</span></div>
+      <div class="sees about">Sees <b>movement</b> between the nodes. Blind to people sitting still.</div>
       <div class="sees" id="cal-line">—</div>
       <canvas id="csi-chart" aria-label="Wi-Fi motion score, last 2 minutes"></canvas>
-      <div class="axis"><span>−2 min</span><span>dashed = motion threshold (z 3)</span><span>now</span></div>
+      <div class="axis"><span>−2 min</span><span>strongest link vs its threshold</span><span>now</span></div>
+      <div id="link-charts"></div>
     </div>
 
     <div class="sensor">
-      <div class="row"><span class="name">mmWAVE RADAR</span><span class="chip" id="radar-chip">—</span></div>
-      <div class="sees">Sees a person <b>even when still</b> (breathing-scale movement) and how far away. One target, ~±45° cone.</div>
+      <div class="row"><span class="name" id="radar-name">mmWave radar</span><span class="chip" id="radar-chip">—</span></div>
+      <div class="sees about">Sees a person <b>even when still</b> (breathing-scale movement) and how far away. One target, ~±45° cone.</div>
       <div class="reading" id="radar-reading">—</div>
       <canvas id="radar-chart" aria-label="Radar presence and distance, last 2 minutes"></canvas>
       <div class="axis"><span>−2 min</span><span>band = target · line = distance</span><span>now</span></div>
-      <div id="gates"></div>
-      <div id="gates-axis"><span>0 m</span><span>energy by range · 0.7 m gates</span><span>11 m</span></div>
+      <div id="gates" class="dbg"></div>
+      <div id="gates-axis" class="dbg"><span>0 m</span><span>energy by range</span><span>11 m</span></div>
     </div>
 
     <div id="fusion">
@@ -258,25 +341,23 @@
     </div>
   </div>
 
-  <div id="nodes" class="panel">
-    <div class="head">
-      <span class="label">Nodes <button id="change-nodes" class="mini" title="Change how many ESP32 nodes">Change</button></span>
-      <span class="label" id="nodecount">00</span>
-    </div>
-    <div id="nodelist"></div>
-  </div>
 </div>
 
 <div id="rightcol" class="col">
   <div id="activity" class="panel">
-    <div class="row"><span class="label">Activity</span><span class="label" id="source">-</span></div>
+    <div class="row"><span class="label">Room status</span><span class="label" id="source">-</span></div>
     <div id="state">—</div>
+    <div id="headline"></div>
     <div id="detail"></div>
-    <div id="for"></div>
-    <div id="people" title="One WiFi link measures how much motion there is, not how many bodies; this radar reports one target."></div>
+    <div id="actmodel" hidden></div>
+    <div class="stats">
+      <div class="stat" title="0 when the room reads empty, 1+ when anyone is detected. A head count needs more links or a multi-target radar.">
+        <span class="label">People</span><span class="v" id="people-n">—</span><span class="h" id="people-h"></span></div>
+      <div class="stat"><span class="label">In this state</span><span class="v" id="for-v">—</span><span class="h" id="uptime"></span></div>
+    </div>
     <div class="bar" id="warmbar" hidden><i></i></div>
     <div class="sect">
-      <span class="label">Log</span>
+      <span class="label">Recent</span>
       <div id="log"></div>
     </div>
   </div>
@@ -285,22 +366,50 @@
     <div class="row">
       <span class="label">Links</span><span class="label" id="linkcount">0/6</span>
     </div>
-    <table><tbody id="linkrows"></tbody></table>
+    <table><thead><tr><th>Zone · link</th><th>Rate</th><th title="received frames ÷ 40 sent per second">Delivery</th><th class="dbg">Signal</th><th>Disturbance</th></tr></thead>
+      <tbody id="linkrows"></tbody></table>
+  </div>
+
+  <div id="nodes" class="panel">
+    <div class="head">
+      <span class="label">Nodes <button id="change-nodes" class="mini" title="Change how many ESP32 nodes">Change</button></span>
+      <span class="label" id="nodecount">00</span>
+    </div>
+    <div id="nodelist"></div>
+    <div id="resets" class="dbg" hidden></div>
   </div>
 </div>
 
 
 
-<div id="modes" class="panel" role="group" aria-label="Camera">
-  <button data-mode="intro">Intro orbit</button>
-  <button data-mode="overview" class="on">Overview</button>
-  <button data-mode="low">Low orbit</button>
+<div id="bottom">
+  <div id="modes" class="panel" role="group" aria-label="Camera">
+    <span class="label">View</span>
+    <button data-mode="intro" title="Slow orbit around the room">Tour</button>
+    <button data-mode="overview" class="on">Overview</button>
+    <button data-mode="top" title="Straight down, like a floor plan">Top-down</button>
+    <button data-mode="low" title="Low angle, closer to the floor">Close-up</button>
+  </div>
+  <div id="playback" class="panel">
+    <div class="row">
+      <span class="label">Timeline</span>
+      <span id="pb-time">LIVE</span>
+      <span class="seg"><button data-win="3600" class="on">1 h</button><button data-win="86400">24 h</button>
+        <button id="pb-live" class="on" title="Back to live">● Live</button></span>
+    </div>
+    <div id="ribbon-wrap"><canvas id="ribbon"></canvas>
+      <input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="Replay a past moment"></div>
+    <div class="axis"><span id="pb-from">—</span>
+      <span class="legend"><i style="background:var(--hot)"></i>moving<i style="background:var(--amber)"></i>still<i style="background:#e3a465"></i>recent<i style="background:#3a6f80"></i>empty</span>
+      <span>now</span></div>
+  </div>
 </div>
 
 <div id="tools" class="panel">
-  <button id="findings-btn">★ Findings</button>
-  <button id="info-btn" aria-expanded="false">ⓘ Info</button>
-  <button id="reset-btn">↺ Reset</button>
+  <button id="details-btn" aria-pressed="false">Details</button>
+  <button id="findings-btn">Findings</button>
+  <button id="info-btn" aria-expanded="false">Info</button>
+  <button id="reset-btn">Reset view</button>
 </div>
 
 <div id="findings" role="dialog" aria-modal="true" aria-labelledby="findings-title" hidden>
@@ -378,7 +487,8 @@
   <span class="label">Reading the map</span>
   <p><b>Towers</b> are ESP32 nodes. <b>Arcs</b> are directed links, receiver ← transmitter,
      each carrying ~40 ESP-NOW frames/s.</p>
-  <p><b>Orange ridges</b> rise along a link while its CSI effective-rank sits away from the
+  <p>The floor is the room: its outline is drawn around the boards from the distances entered in
+     setup. <b>Orange ridges</b> rise along a link while its CSI effective-rank sits away from the
      link's own empty-room baseline (calibrated), or changes sharply against its last 45 s
      (not calibrated). They show <i>which links</i> are disturbed — not where a person stands.</p>
   <p><b>CSI detects motion.</b> A still person is near-invisible to it on this hardware.
@@ -387,9 +497,10 @@
      that ring inside the radar's cone, turned toward the most disturbed link; with no disturbed link
      its direction is unknown. Node spacing follows the distances entered in setup. A radar on a
      power-bank node is relayed over ESP-NOW by whichever node is plugged in.</p>
-  <p>The first 45 s of every link is baseline warm-up. <b>NOT ON USB</b>: a node is heard
-     but not plugged into this machine (e.g. on a power bank). <b>HEARS NO PEER</b>: plugged in,
-     but one direction of its link carries no data.</p>
+  <p>The first 45 s of every uncalibrated link is baseline warm-up. <b>RECEIVER</b>: plugged into
+     this machine; its receptions are the links shown. <b>TRANSMITTER</b>: heard, but not plugged in
+     (e.g. on a power bank), so its own receptions never reach this machine. <b>ONE-WAY</b>: plugged
+     in, but one direction of its link carries no data.</p>
 </div>
 
 <div id="conn" class="panel">DISCONNECTED — RETRYING</div>
@@ -405,7 +516,7 @@
       <label>ESP-01 ↔ ESP-02 <input id="d12" type="number" inputmode="decimal" step="0.01" min="0.3" max="30"></label>
       <label>ESP-01 ↔ ESP-03 <input id="d13" type="number" inputmode="decimal" step="0.01" min="0.3" max="30"></label>
       <label>ESP-02 ↔ ESP-03 <input id="d23" type="number" inputmode="decimal" step="0.01" min="0.3" max="30"></label>
-      <span class="hint">With 2 nodes only the first is used. ESP numbers follow the board MACs, lowest first.</span>
+      <span class="hint">With 2 nodes only the first is used. The radar board is ESP-01; the others follow by MAC, lowest first.</span>
     </div>
     <div class="choices">
       <button class="choice" data-n="2">
@@ -459,10 +570,10 @@ const nodeRadius = n => (n === 2 ? 4.6 : 6);
 let positionsM = [];          // metres, centred on the layout's centroid
 let scaleUPM = 3;             // scene units per metre
 const unitsPerM = () => scaleUPM;
-const LAYOUT_KEY = "mesh.layout.v3";
-// 2026-12-03 setup: the radar board (ESP-02) sits behind and between ESP-01
-// and ESP-03. Guessed, not measured; replace with tape measurements in setup.
-const DEFAULT_LAYOUT = { d12: 2.2, d13: 1.6, d23: 2.2 };
+const LAYOUT_KEY = "mesh.layout.v4";
+// 2026-12-24 setup, distances as stated by the owner: the radar board (ESP-01)
+// is 3.4 m from each outer board, and those are 2.4 m apart.
+const DEFAULT_LAYOUT = { d12: 3.4, d13: 3.4, d23: 2.4 };
 function layoutProblem(L, n) {
   const names = { d12: "ESP-01 to ESP-02", d13: "ESP-01 to ESP-03", d23: "ESP-02 to ESP-03" };
   for (const k of n === 2 ? ["d12"] : ["d12", "d13", "d23"]) {
@@ -514,10 +625,17 @@ const STATE_COLOR = {
   "MOVING": "var(--hot)", "STILL PRESENCE": "var(--amber)", "RECENT MOTION": "#e3a465",
   "EMPTY": "var(--cyan)", "NO MOTION": "#9fb3c8", "WARMING UP": "#8a94a6", "NO SIGNAL": "#5a6474",
 };
+// one plain sentence per engine state, shown under the state name
+const HEADLINE = {
+  "MOVING": "Someone is moving", "STILL PRESENCE": "Someone is here, sitting still",
+  "RECENT MOTION": "Movement just stopped", "EMPTY": "Nobody detected",
+  "NO MOTION": "No movement; occupancy unknown without the radar",
+  "WARMING UP": "Starting up", "NO SIGNAL": "No data from the boards",
+};
 // plain words for the node states (engine: live / rx-only / tx-only / offline)
 function statusLabel(nd) {
-  if (nd.status === "live") return nd.receiving === false ? "LIVE · HEARS NO PEER" : "LIVE";
-  return { "rx-only": "ON USB · NOT HEARD", "tx-only": "NOT ON USB", offline: "OFFLINE" }[nd.status] || nd.status;
+  if (nd.status === "live") return nd.receiving === false ? "ONLINE · ONE-WAY" : "ONLINE";
+  return { "rx-only": "RECEIVER", "tx-only": "TRANSMITTER", offline: "OFFLINE" }[nd.status] || nd.status;
 }
 const STATUS_DOT = { live: "var(--green)", "rx-only": "var(--cyan)", "tx-only": "var(--amber)",
   offline: "var(--grey)" };
@@ -548,7 +666,7 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 // threshold above the terrain's own range: only the ring, towers, arcs and
 // disturbed (hot) ground glow
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.55, 0.78);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.82);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -591,6 +709,7 @@ const terrainUniforms = {
   uLinkB: { value: Array.from({ length: MAX_LINKS }, () => new THREE.Vector2()) },
   uLinkD: { value: new Array(MAX_LINKS).fill(0) },
   uRadarPos: { value: new THREE.Vector2() }, uRadarDist: { value: 0 }, uRadarOn: { value: 0 },
+  uRoom: { value: new THREE.Vector4(-6, -6, 6, 6) },
 };
 
 const terrainVert = /* glsl */`
@@ -607,9 +726,9 @@ float segDist(vec2 p, vec2 a, vec2 b){
 void main(){
   vec2 p = position.xz;
   float r = length(p) / uR;
-  // calm centre, mountains toward the rim, as on the reference map
-  // flat floor out to ~60% of the radius, then the range rises
-  float h = ridged(p*0.13 + vec2(3.1, 7.7)) * mix(0.0, 3.4, smoothstep(0.58, 0.92, r));
+  // A flat floor: the ground carries data only (disturbed links, radar ring).
+  // The procedural mountain range that used to ring the map meant nothing.
+  float h = 0.0;
   h = pow(h, 1.35);
   h *= 1.0 - 0.9*smoothstep(0.93, 1.0, r);
   for (int i = 0; i < 4; i++) {
@@ -635,7 +754,7 @@ void main(){
 }`;
 
 const terrainFrag = /* glsl */`
-uniform float uWire, uTime;
+uniform float uWire, uTime; uniform vec4 uRoom;
 varying float vH, vDist, vR, vRing; varying vec3 vW;
 void main(){
   if (vR > 1.0) discard;
@@ -650,7 +769,7 @@ void main(){
   float diff = clamp(dot(n, normalize(vec3(-0.35, 0.85, 0.4))), 0.0, 1.0);
   float hn = clamp(vH / 3.0, 0.0, 1.0);
   vec3 c = mix(vec3(0.016, 0.02, 0.03), vec3(0.07, 0.068, 0.085), smoothstep(0.03, 0.4, hn));
-  c = mix(c, vec3(0.86, 0.47, 0.14), smoothstep(0.45, 1.0, hn)*0.8);
+  c = mix(c, vec3(0.62, 0.42, 0.22), smoothstep(0.45, 1.0, hn)*0.45);
   c *= 0.22 + 0.62*diff;
   float hh = vW.y * 2.4;
   float contour = 1.0 - clamp(abs(fract(hh) - 0.5) / max(fwidth(hh), 1e-4), 0.0, 1.0);
@@ -661,11 +780,18 @@ void main(){
   vec2 g1 = 1.0 - clamp(abs(fract(gc - 0.5) - 0.5) / max(gw, 1e-4), 0.0, 1.0);
   vec2 g4 = 1.0 - clamp(abs(fract(gc / 4.0 - 0.5) - 0.5) / max(gw / 4.0, 1e-4), 0.0, 1.0);
   float grid = max(g1.x, g1.y) * 0.35 + max(g4.x, g4.y) * 0.65;
-  c += vec3(0.30, 0.42, 0.58) * grid * 0.22 * (1.0 - smoothstep(0.02, 0.25, hn)) * (1.0 - smoothstep(0.7, 0.95, vR));
+  // inside the room: a slightly lifted floor with a fine grid; outside: near black
+  vec2 lo = uRoom.xy, hi = uRoom.zw;
+  vec2 dIn = min(gc - lo, hi - gc);
+  float inside = smoothstep(-0.05, 0.05, min(dIn.x, dIn.y));
+  c = mix(vec3(0.0012, 0.0015, 0.0024), vec3(0.03, 0.035, 0.046), inside);
+  c += vec3(0.30, 0.42, 0.58) * grid * mix(0.03, 0.2, inside);
   // kept below ~1.2 so ACES keeps it orange instead of clipping to white
   c = mix(c, hot * (0.45 + 0.75*diff), clamp(vDist, 0.0, 1.0) * 0.85);
   c += vec3(1.3, 0.8, 0.35) * vRing * 0.9;
-  c *= 1.0 - 0.5*smoothstep(0.86, 1.0, vR);
+  // fade into the page background, so the map has no visible disc edge
+  // (linear values: the page background #040507 is ~0.0013 in linear light)
+  c = mix(c, vec3(0.0012, 0.0015, 0.0024), smoothstep(0.55, 0.98, vR));
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -689,6 +815,7 @@ scene.add(terrainMesh(110, true));
 const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.03, 12, 320),
   new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.6, 2.0), toneMapped: false }));
 ring.rotation.x = Math.PI / 2;
+ring.visible = false;   // decorative rim, removed with the mountains
 scene.add(ring);
 
 const dashed = new THREE.LineLoop(
@@ -697,6 +824,7 @@ const dashed = new THREE.LineLoop(
       return new THREE.Vector3(Math.cos(a) * R * 0.985, 1.6, Math.sin(a) * R * 0.985); })),
   new THREE.LineDashedMaterial({ color: 0x8aa4bf, dashSize: 0.35, gapSize: 0.3, transparent: true, opacity: 0.35 }));
 dashed.computeLineDistances();
+dashed.visible = false;
 scene.add(dashed);
 
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.ShaderMaterial({
@@ -715,12 +843,53 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.Shader
 }));
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.05;
+floor.visible = false;  // the dotted field outside the map read as a starfield
 scene.add(floor);
+
+// ---------------------------------------------------------------- room walls
+// A skeleton room around the boards: corner posts, floor and ceiling rails, a
+// stud every metre, a mid rail, and a door outline on each side wall. Room
+// context only; its size comes from the board layout plus a margin.
+const WALL_M = 1.8, DOOR_W_M = 0.8, DOOR_H_M = 1.5;
+const lineSeg = (color, opacity) => { const l = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); scene.add(l); return l; };
+const walls = lineSeg(0xb4c6da, 0.5);      // frame
+const studs = lineSeg(0x9fb3c8, 0.14);     // studs, mid rail
+const doors = lineSeg(0xcfd9e6, 0.55);     // door outlines
+const rulerTags = [];
+function setGeom(obj, v) { obj.geometry.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); obj.geometry.computeBoundingSphere(); }
+function setRoom(lo, hi) {
+  terrainUniforms.uRoom.value.set(lo.x, lo.y, hi.x, hi.y);
+  const H = WALL_M * scaleUPM, m = scaleUPM;
+  const C = [[lo.x, lo.y], [hi.x, lo.y], [hi.x, hi.y], [lo.x, hi.y]];
+  const f = [], st = [], dr = [];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = C[i], [bx, bz] = C[(i + 1) % 4];
+    f.push(ax, 0.02, az, bx, 0.02, bz, ax, H, az, bx, H, bz, ax, 0.02, az, ax, H, az);
+    st.push(ax, H * 0.5, az, bx, H * 0.5, bz);
+    const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / m);
+    for (let k = 1; k <= n; k++) {
+      const u = k * m / len; if (u > 0.98) break;
+      const x = ax + (bx - ax) * u, z = az + (bz - az) * u;
+      st.push(x, 0.02, z, x, H, z);
+    }
+  }
+  // doors: centred on the left and right walls
+  const dw = DOOR_W_M * m / 2, dh = DOOR_H_M * m, zc = (lo.y + hi.y) / 2;
+  for (const x of [lo.x, hi.x]) dr.push(x, 0.02, zc - dw, x, dh, zc - dw, x, dh, zc - dw, x, dh, zc + dw, x, dh, zc + dw, x, 0.02, zc + dw);
+  setGeom(walls, f); setGeom(studs, st); setGeom(doors, dr);
+  // metre rulers along the front and left floor edges
+  rulerTags.forEach(r => r.el.remove()); rulerTags.length = 0;
+  const addRuler = (txt, x, z) => { const el = document.createElement("div"); el.className = "tag ruler"; el.textContent = txt;
+    document.body.appendChild(el); rulerTags.push({ el, p: new THREE.Vector3(x, 0.05, z) }); };
+  for (let k = 0; k * m <= hi.x - lo.x + 1e-6; k++) addRuler(`${k} m`, lo.x + k * m, hi.y + 0.45);
+  for (let k = 1; k * m <= hi.y - lo.y + 1e-6; k++) addRuler(`${k} m`, lo.x - 0.55, hi.y - k * m);
+}
 
 // ---------------------------------------------------------------- cloud sea
 // A stack of thin noise layers lying between the ridges: the peaks stand out of
 // it, the centre and the boards stay clear, and it spills over the rim.
-const CLOUD_LAYERS = 9;
+const CLOUD_LAYERS = 0;   // the cloud sea went with the mountains
 for (let i = 0; i < CLOUD_LAYERS; i++) {
   const k = i / (CLOUD_LAYERS - 1);
   const layer = new THREE.Mesh(new THREE.PlaneGeometry(R * 3, R * 3).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
@@ -844,6 +1013,12 @@ class Tower {
     this.fanMat = new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.0, 0.45), transparent: true,
       opacity: 0.16, toneMapped: false });
     this.fan = new THREE.LineSegments(radarFanGeo, this.fanMat);
+    // the radar's field of view, filled: ±45° from the board, toward the room
+    const cone = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40, -THREE.MathUtils.degToRad(45), THREE.MathUtils.degToRad(90)),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.75, 0.95), transparent: true, opacity: 0.09,
+        depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    cone.rotation.x = -Math.PI / 2; cone.position.y = 0.03;
+    this.fan.add(cone);
     this.group.add(this.fan);
     this.pulses = [0, 1, 2].map(() => {
       const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
@@ -964,7 +1139,8 @@ function applyState(s) {
     t.radar = !!(nd && nd.radar);
     t.radarPresent = !!(t.radar && s.radar && s.radar.present);
     t.tag.innerHTML = `${nd ? nd.id : `ESP-${String(i + 1).padStart(2, "0")}`}` +
-      `<span class="s">${nd ? statusLabel(nd) : "WAITING"}${t.radar ? " · RADAR" : ""}</span>`;
+      (t.radar ? `<span class="s">RADAR</span>` : "") +
+      `<span class="s role">${nd ? statusLabel(nd) : "WAITING"}</span>`;
     t.tag.style.color = nd && nd.status !== "offline" ? "#e6edf5" : "var(--dim)";
   });
   terrainUniforms.uNodeCount.value = Math.min(n, 4);
@@ -972,6 +1148,12 @@ function applyState(s) {
     const p = i < n ? nodePos(i, n) : new THREE.Vector2(999, 999);
     terrainUniforms.uNode.value[i].copy(p);
   }
+  // the room: the boards' footprint plus ~0.5 m of floor around it
+  const pts = Array.from({ length: Math.min(n, 3) }, (_, i) => nodePos(i, n));
+  const pad = 0.8 * scaleUPM;
+  const lo = new THREE.Vector2(Math.min(...pts.map(p => p.x)) - pad, Math.min(...pts.map(p => p.y)) - pad);
+  const hi = new THREE.Vector2(Math.max(...pts.map(p => p.x)) + pad, Math.max(...pts.map(p => p.y)) + pad);
+  setRoom(lo, hi);
 
   const seen = new Set();
   s.links.forEach(l => {
@@ -1064,27 +1246,36 @@ const person = { on: 0, onTarget: 0, range: 0, rangeTarget: 0, theta: 0, thetaTa
 // Fresnel zones (|PA| + |PB| - |AB| small); null when no link is clearly
 // above its empty-room baseline.
 function estimateBearing(Rp, f, d, n) {
-  let best = null, bestScore = 0, via = null;
+  // For each disturbed link, the bearing on the radar's ring that lies closest
+  // to that link's line. One link disturbed: stand on it. Several: stand
+  // between them, weighted by how far each is over its own threshold, so a
+  // person in the middle disturbing both reads "between", not the stronger one.
   const sigma = 0.15 * unitsPerM();
-  for (let k = -36; k <= 36; k++) {
-    const th = k / 36 * RADAR_HALF_FOV;
-    const P = new THREE.Vector2(f.x * Math.cos(th) - f.y * Math.sin(th), f.x * Math.sin(th) + f.y * Math.cos(th))
-      .multiplyScalar(d).add(Rp);
-    let score = 0, top = 0, topLabel = null;
-    for (const arc of arcs.values()) {
-      if (arc.ri === undefined || !arc.live) continue;
-      const e = Math.max(arc.dTarget - 0.3, 0);      // disturbance 0.5 = the link's threshold
-      if (!e) continue;
-      const A = nodePos(arc.ri, n), B = nodePos(arc.ti, n);
+  const picks = [];
+  for (const arc of arcs.values()) {
+    if (arc.ri === undefined || !arc.live) continue;
+    const e = Math.max(arc.dTarget - 0.3, 0);      // disturbance 0.5 = the link's threshold
+    if (!e) continue;
+    const A = nodePos(arc.ri, n), B = nodePos(arc.ti, n);
+    let best = null, bestW = 0;
+    for (let k = -36; k <= 36; k++) {
+      const th = k / 36 * RADAR_HALF_FOV;
+      const P = new THREE.Vector2(f.x * Math.cos(th) - f.y * Math.sin(th), f.x * Math.sin(th) + f.y * Math.cos(th))
+        .multiplyScalar(d).add(Rp);
       const ex = P.distanceTo(A) + P.distanceTo(B) - A.distanceTo(B);
-      const w = e * Math.exp(-(ex * ex) / (2 * sigma * sigma));
-      score += w;
-      if (w > top) { top = w; topLabel = arc.label; }
+      const w = Math.exp(-(ex * ex) / (2 * sigma * sigma)) - 0.002 * (th / RADAR_HALF_FOV) ** 2;
+      if (best === null || w > bestW) { bestW = w; best = th; }
     }
-    score -= 0.002 * (th / RADAR_HALF_FOV) ** 2;     // ties go to the centre line
-    if (score > bestScore) { bestScore = score; best = th; via = topLabel; }
+    picks.push({ th: best, e, label: arc.label });
   }
-  return best === null ? null : { theta: best, via };
+  if (!picks.length) return null;
+  const sum = picks.reduce((a, p) => a + p.e, 0);
+  const theta = picks.reduce((a, p) => a + p.th * p.e, 0) / sum;
+  picks.sort((a, b) => b.e - a.e);
+  // "between" only when the second link carries at least half the top one's weight
+  const via = picks.length > 1 && picks[1].e >= 0.5 * picks[0].e
+    ? `between ${picks[0].label} and ${picks[1].label}` : picks[0].label;
+  return { theta, via };
 }
 
 // ---- the shade: a person made of shadow. It condenses out of a dark cocoon
@@ -1343,6 +1534,18 @@ const STARVED_RATE = 10;        // frames/s: mesh_engine.MIN_FRAMES (40) per 4 s
 let hist = [];
 let lastUptime = -1;
 
+// one entry per pair of boards, the stronger direction of the two; boards by name
+function linkPairs(s) {
+  const pairs = {};
+  for (const l of s.links) {
+    const key = [l.rx_id, l.tx_id].sort().join("|");
+    const z = l.live && l.warm >= 1 ? (l.score ?? Math.abs(l.z)) : null, old = pairs[key];
+    pairs[key] = { z: old && old.z !== null ? Math.max(old.z, z ?? old.z) : z,
+                   ev: !!((old && old.ev) || l.event), live: !!((old && old.live) || l.live) };
+  }
+  return pairs;
+}
+
 function pushHistory(s) {
   if (s.uptime_s < lastUptime) hist = [];   // server restarted or demo re-seeded
   lastUptime = s.uptime_s;
@@ -1351,6 +1554,7 @@ function pushHistory(s) {
     // each link's score is on one scale: 3.0 is that link's own threshold
     z: warmLinks.length ? Math.max(...warmLinks.map(l => l.score ?? Math.abs(l.z))) : null,
     ev: s.links.some(l => l.event),
+    pairs: linkPairs(s),
     rp: s.radar ? (s.radar.present ? 1 : 0) : null,
     rd: s.radar && s.radar.present ? s.radar.distance_raw / 100 : null,
   });
@@ -1375,31 +1579,75 @@ function emptyNote(g, w, h, text) {
   g.fillText(text, w / 2, h * 0.3 + 3);   // above the threshold line, not on it
 }
 
-function drawCsiChart() {
-  const p = prepCanvas($("csi-chart")); if (!p) return;
+function yLabels(g, w, items) {
+  g.font = "9.5px 'JetBrains Mono', monospace"; g.textAlign = "right";
+  for (const [yy, txt] of items) {               // drawn last, on a backing, so the plot never runs through them
+    const ty = Math.max(9, yy + 3), tw = g.measureText(txt).width;
+    g.fillStyle = "rgba(9, 11, 15, 0.9)"; g.fillRect(w - tw - 5, ty - 9, tw + 5, 12);
+    g.fillStyle = "#4d5766"; g.fillText(txt, w - 2, ty);
+  }
+}
+
+// of(d) picks the { z, ev } to plot from a history entry
+function drawScoreChart(canvas, of, compact) {
+  const p = prepCanvas(canvas); if (!p) return;
   const [g, w, h] = p, zmin = -2, zmax = 9;
   const y = z => h - (Math.min(Math.max(z, zmin), zmax) - zmin) / (zmax - zmin) * h;
+  g.strokeStyle = "rgba(255,255,255,0.04)";
+  for (const z of [0, 6]) { g.beginPath(); g.moveTo(0, y(z)); g.lineTo(w, y(z)); g.stroke(); }
+  const labels = compact ? [] : [[y(ENTER_Z) - 4, "threshold"], [y(6) - 4, "2×"]];
   const step = w / (HISTORY - 1);
-  hist.forEach((d, i) => { if (d.ev) { g.fillStyle = "rgba(255,106,42,0.22)"; g.fillRect(xAt(i, w) - step / 2, 0, step + 0.5, h); } });
+  hist.forEach((d, i) => { if (of(d).ev) { g.fillStyle = "rgba(255,106,42,0.22)"; g.fillRect(xAt(i, w) - step / 2, 0, step + 0.5, h); } });
   g.strokeStyle = "rgba(255,255,255,0.06)"; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(w, y(0)); g.stroke();
   g.setLineDash([3, 3]); g.strokeStyle = "rgba(255,106,42,0.7)";
   g.beginPath(); g.moveTo(0, y(ENTER_Z)); g.lineTo(w, y(ENTER_Z)); g.stroke(); g.setLineDash([]);
-  if (!hist.some(d => d.z !== null)) return emptyNote(g, w, h, "no warmed-up link yet");
+  if (!hist.some(d => of(d).z !== null)) { yLabels(g, w, labels); return compact ? undefined : emptyNote(g, w, h, "no warmed-up link yet"); }
   g.strokeStyle = "#7fe3ff"; g.lineWidth = 1.4; g.beginPath();
   let pen = false;
   hist.forEach((d, i) => {
-    if (d.z === null) { pen = false; return; }
-    pen ? g.lineTo(xAt(i, w), y(d.z)) : g.moveTo(xAt(i, w), y(d.z));
+    const z = of(d).z;
+    if (z === null) { pen = false; return; }
+    pen ? g.lineTo(xAt(i, w), y(z)) : g.moveTo(xAt(i, w), y(z));
     pen = true;
   });
   g.stroke();
+  yLabels(g, w, labels);
+}
+
+// Every pair of boards on its own. Wi-Fi is measured between two boards, so a
+// curve belongs to a pair; the board without the radar gives it its name.
+const NO_PAIR = { z: null, ev: false, live: false };
+let shownPairs = "";
+function drawLinkCharts(s) {
+  const radarId = s.radar && s.radar.node_id, now = hist.length ? hist[hist.length - 1].pairs : {};
+  const keys = [...new Set(hist.flatMap(d => Object.keys(d.pairs)))].sort();
+  const box = $("link-charts");
+  if (keys.join() + radarId !== shownPairs) {
+    shownPairs = keys.join() + radarId;
+    box.innerHTML = keys.map(k => {
+      const [a, b] = k.split("|"), [own, other] = a === radarId ? [b, a] : [a, b];
+      const name = other === radarId ? own : `${own.replace("ESP-", "")} ↔ ${other.replace("ESP-", "")}`;
+      return `<div class="linkchart" title="Wi-Fi between ${esc(own)} and ${esc(other)}, against its own threshold"><div class="row"><span>${esc(name)}</span>`
+        + `<span class="now"></span></div><canvas aria-label="Wi-Fi motion score, ${esc(own)} to ${esc(other)}, last 2 minutes"></canvas></div>`;
+    }).join("");
+  }
+  keys.forEach((k, i) => {
+    const el = box.children[i], d = now[k] || NO_PAIR, label = el.querySelector(".now");
+    label.textContent = !d.live ? "no signal" : d.z === null ? "warming" : d.ev ? "motion" : "quiet";
+    label.style.color = d.live && d.ev ? "var(--hot)" : "";
+    drawScoreChart(el.querySelector("canvas"), h => h.pairs[k] || NO_PAIR, true);
+  });
 }
 
 function drawRadarChart(status) {
   const p = prepCanvas($("radar-chart")); if (!p) return;
   const [g, w, h] = p, dmax = 6;
   const step = w / (HISTORY - 1);
+  g.strokeStyle = "rgba(255,255,255,0.04)";
+  for (const d of [2, 4]) { const yy = h - d / dmax * (h - 4) - 2; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
+  const labels = [2, 4, 6].map(d => [h - d / dmax * (h - 4) - 2 + 8, `${d} m`]);
   if (!hist.some(d => d.rp !== null)) {
+    yLabels(g, w, labels);
     return emptyNote(g, w, h, status === "lost" ? "radar went silent" : "no radar data reaching this laptop");
   }
   hist.forEach((d, i) => {
@@ -1416,24 +1664,31 @@ function drawRadarChart(status) {
     pen = true;
   });
   g.stroke();
+  yLabels(g, w, labels);
 }
 
 function setChip(el, text, color) { el.textContent = text; el.style.color = color; }
 
 function renderSensors(s, live, warm) {
-  pushHistory(s);
-  const anyEvent = s.links.some(l => l.event);
+  if (!replay) pushHistory(s);
+  const anyEvent = s.links.some(l => l.event) || (s.activity && s.activity.zones && s.activity.zones.length > 0);
   if (!live.length) setChip($("csi-chip"), "NO LINKS", "var(--grey)");
   else if (warm < 1) setChip($("csi-chip"), `WARMING ${(warm * 100).toFixed(0)}%`, "#8a94a6");
   else if (anyEvent) setChip($("csi-chip"), "MOTION", "var(--hot)");
   else setChip($("csi-chip"), "NO MOTION", "var(--cyan)");
 
-  const cal = s.calibration, calLine = $("cal-line");
-  if (cal && cal.applied) {
+  const cal = s.calibration, calLine = $("cal-line"), auto = s.auto_calibration;
+  if (auto && auto.state !== "ready") {
+    const goal = auto.state === "learning" ? auto.first_s : auto.full_s;
+    const min = x => (x / 60).toFixed(1).replace(".0", "");
+    calLine.innerHTML = `<b style="color:var(--amber)">${auto.state === "learning" ? "Learning this room" : "Calibrated, still improving"}</b>: `
+      + `${min(Math.min(auto.collected_s, goal))} of ${min(goal)} empty minutes`
+      + (auto.room === "occupied" ? " · waiting for an empty room" : "");
+  } else if (cal && cal.applied) {
     const age = cal.age_min === null ? "" : ` ${cal.age_min < 1 ? "<1" : Math.round(cal.age_min)} min ago`;
     calLine.innerHTML = cal.stale
-      ? `<b style="color:var(--amber)">Calibration${age}: stale</b>, record a new empty room`
-      : `<b>Calibrated</b> on an empty room${age}: compares each link with its empty baseline`;
+      ? `<b>Calibrated</b>${age}<span class="dbg"> · recalibrate if boards have moved</span>`
+      : `<b>Calibrated</b>${age}`;
   } else if (cal && cal.mismatch) {
     calLine.innerHTML = `<b style="color:var(--amber)">Calibration not used</b>: ${esc(cal.mismatch)}. Record a new empty room.`;
   } else if (cal) {
@@ -1447,10 +1702,9 @@ function renderSensors(s, live, warm) {
   if (r && r.present) {
     setChip($("radar-chip"), r.moving ? "TARGET · MOVING" : "TARGET · STILL",
             r.moving ? "var(--hot)" : "var(--amber)");
-    const spread = r.distance_std === null || r.distance_std === undefined ? "" :
-      ` <span class="u">· range spread ${r.distance_std.toFixed(1)} (moving ≥ ${r.move_threshold})</span>`;
-    reading.innerHTML = `Target at <b>~${(r.distance_raw / 100).toFixed(2)} m</b> from ${esc(r.node_id || "radar")}` +
-      spread;
+    reading.innerHTML = r.distance_raw > 0
+      ? `Target at <b>~${(r.distance_raw / 100).toFixed(1)} m</b> from ${esc(r.node_id || "radar")}`
+      : `Target in range of ${esc(r.node_id || "the radar")}`;
   } else if (r) {
     setChip($("radar-chip"), "NO TARGET", "var(--cyan)");
     reading.textContent = `No one in range of ${r.node_id || "the radar"}`;
@@ -1461,7 +1715,9 @@ function renderSensors(s, live, warm) {
     setChip($("radar-chip"), "NOT CONNECTED", "var(--grey)");
     reading.textContent = "No radar data reaches this laptop yet.";
   }
-  drawCsiChart();
+  $("radar-name").textContent = r && r.node_id ? `${r.node_id} · mmWave` : "mmWave radar";
+  drawScoreChart($("csi-chart"), d => d, false);
+  drawLinkCharts(s);
   drawRadarChart(status);
 
   // light the cell that produced the verdict
@@ -1479,25 +1735,128 @@ function renderSensors(s, live, warm) {
   });
 }
 
+// zones: a name per board pair, kept in this browser
+const ZONES_KEY = "mesh.zones";
+let zoneNames = {};
+try { zoneNames = JSON.parse(localStorage.getItem(ZONES_KEY)) || {}; } catch { zoneNames = {}; }
+const pairKey = l => [l.rx_id, l.tx_id].sort().join("|");
+const zoneName = l => zoneNames[pairKey(l)] || `${[l.rx_id, l.tx_id].sort().join(" ↔ ")}`;
+function renameZone(key) {
+  const cur = zoneNames[key] || "";
+  const name = prompt(`Name the zone between ${key.replace("|", " and ")} (e.g. Desk, Door, Bed). Empty resets it.`, cur);
+  if (name === null) return;
+  if (name.trim()) zoneNames[key] = name.trim().slice(0, 24); else delete zoneNames[key];
+  try { localStorage.setItem(ZONES_KEY, JSON.stringify(zoneNames)); } catch { /* private mode */ }
+  if (latest) renderHud(latest);
+}
+
+// one sentence from the live values behind the verdict
+function fusedSentence(s) {
+  const parts = [];
+  const ev = s.links.filter(l => l.live && l.event);
+  if (ev.length) {
+    const top = ev.reduce((a, b) => ((b.level ?? b.score ?? 0) > (a.level ?? a.score ?? 0) ? b : a));
+    parts.push(`Wi-Fi motion in ${zoneName(top)}${top.level != null ? ` (${top.level.toFixed(1)}σ)` : ""}`);
+  }
+  const r = s.radar;
+  if (r && r.present) parts.push(`radar ${r.moving ? "moving" : "still"} target${r.distance_raw > 0 ? ` at ${(r.distance_raw / 100).toFixed(1)} m` : ""}`);
+  return parts.length ? parts.join(" · ") : s.activity.detail;
+}
+
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  return m < 60 ? `${m}m ${String(sec % 60).padStart(2, "0")}s` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
+const TX_HZ = 40;   // firmware CONFIG_MESH_TX_HZ
+
+// ---- rest / sleep (sleep_rule.py): a zone reading from radar movement
+const REST_COLOR = { "LIKELY ASLEEP": "#8b7cf6", "RESTLESS": "#c084fc", "RESTING": "var(--cyan)",
+  "AWAKE": "var(--hot)", "AWAY": "var(--grey)" };
+const REST_TEXT = { "LIKELY ASLEEP": "Likely asleep", "RESTLESS": "Restless sleep", "RESTING": "Resting, still",
+  "AWAKE": "Awake, moving", "AWAY": "No one in the zone" };
+const SLEEP_ZONE_KEY = "mesh.sleepZone";
+let sleepZone = null;
+try { sleepZone = JSON.parse(localStorage.getItem(SLEEP_ZONE_KEY)); } catch { sleepZone = null; }
+function sendSleepZone() {
+  return fetch("/api/sleep_zone", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ zone_m: sleepZone }) }).catch(() => {});
+}
+$("rest-zone-btn").addEventListener("click", () => {
+  const cur = sleepZone ? `${sleepZone[0]}-${sleepZone[1]}` : "";
+  const v = prompt("Where is the bed, in metres from the radar board? e.g. 1.0-2.5\nLeave empty for the whole room.", cur);
+  if (v === null) return;
+  const m = v.trim().match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/);
+  if (v.trim() && !(m && Number(m[1]) < Number(m[2]))) { alert("Use the form 1.0-2.5 (from-to, in metres)."); return; }
+  sleepZone = v.trim() ? [Number(m[1]), Number(m[2])] : null;
+  try { localStorage.setItem(SLEEP_ZONE_KEY, JSON.stringify(sleepZone)); } catch { /* private mode */ }
+  sendSleepZone();
+});
+function renderRest(s) {
+  const sl = s.sleep, lab = $("rest-label"), line = $("rest-line");
+  const z = sl && sl.zone_m;
+  $("rest-zone").textContent = z ? `bed ${z[0]}–${z[1]} m` : "whole room";
+  if (!sl || !sl.label) {
+    lab.textContent = "—"; lab.style.color = "var(--grey)";
+    line.textContent = sl ? "Needs the radar calibration" : "No radar calibration loaded";
+    return;
+  }
+  lab.textContent = REST_TEXT[sl.label] || sl.label;
+  lab.style.color = REST_COLOR[sl.label] || "var(--text)";
+  const mv = `${sl.movements_10min} movement${sl.movements_10min === 1 ? "" : "s"} in 10 min`;
+  if (sl.asleep_s != null) {
+    const since = new Date((s.t - sl.asleep_s) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    line.textContent = `for ${fmtDur(sl.asleep_s)} (since ${since}) · ${mv}`;
+  } else if (sl.label === "RESTING") {
+    line.textContent = `still for ${fmtDur(sl.still_s)} · reads as asleep after ${Math.round(sl.asleep_after_s / 60)} min`;
+  } else if (sl.label === "AWAKE") {
+    line.textContent = mv;
+  } else {
+    line.textContent = "";
+  }
+}
+document.addEventListener("click", e => { const td = e.target.closest("td.zone"); if (td) renameZone(td.dataset.zone); });
+
 function renderHud(s) {
+  renderRest(s);
   const mode = $("mode");
   const demo = s.mode === "demo";
-  mode.innerHTML = `<span class="dot" style="background:${demo ? "var(--amber)" : "var(--green)"}"></span>` +
-    `<span>${demo ? "SIMULATED DATA" : "LIVE"}</span>`;
-  mode.style.color = demo ? "var(--amber)" : "var(--green)";
+  const badge = replay ? ["REPLAY", "var(--amber)"] : demo ? ["SIMULATED", "var(--amber)"] : ["LIVE", "var(--green)"];
+  mode.innerHTML = `<span class="dot" style="background:${badge[1]}"></span><span>${badge[0]}</span>`;
+  mode.style.color = badge[1];
   mode.title = demo ? "Demo mode: synthetic serial lines. Not a measurement." : "";
 
-  $("subtitle").textContent = `CSI MESH · ESP-NOW · CH ${s.channel ?? "—"}`;
+  $("subtitle").textContent = `Wi-Fi mesh + mmWave radar · channel ${s.channel ?? "—"}`;
 
   const a = s.activity;
   const st = $("state");
   st.textContent = a.state;
   st.style.color = STATE_COLOR[a.state] || "var(--text)";
+  $("activity").style.setProperty("--state", STATE_COLOR[a.state] || "var(--line)");
+  $("headline").textContent = HEADLINE[a.state] || "";
   $("source").textContent = a.source;
-  $("detail").textContent = a.detail;
-  $("people").innerHTML = `<b>PEOPLE</b>${a.people === null || a.people === undefined
-    ? esc(a.people_note || "not countable") : esc(a.people)}`;
-  $("for").textContent = `for ${a.for_s.toFixed(0)} s · uptime ${Math.floor(s.uptime_s / 60)}:${String(Math.floor(s.uptime_s % 60)).padStart(2, "0")}`;
+  $("detail").textContent = fusedSentence(s);
+  // Experimental (--activity-model): labels from the ESP-Fi-trained model, shown to be judged.
+  const am = s.activity_model, amEl = $("actmodel");
+  if (am && am.label) {
+    const nice = (x) => String(x).replace("_", " ");
+    amEl.title = "Experimental: trained on ESP-Fi in another room, with no empty or still class, so it always names an activity.";
+    amEl.innerHTML = `<span class="label">Activity model · experimental</span><b>${esc(nice(am.label).toUpperCase())}</b>`;
+    amEl.hidden = false;
+  } else if (am && am.error) {
+    amEl.textContent = `Activity model error: ${am.error}`;
+    amEl.hidden = false;
+  } else amEl.hidden = true;
+  // People: a real count when the engine has one; otherwise what presence
+  // honestly supports -- 0 when the room reads empty, 1+ when anyone is seen.
+  const occupied = ["MOVING", "STILL PRESENCE", "RECENT MOTION"].includes(a.state);
+  const hasCount = a.people !== null && a.people !== undefined;
+  $("people-n").textContent = hasCount ? String(a.people) : a.state === "EMPTY" ? "0" : occupied ? "1+" : "—";
+  $("people-h").textContent = hasCount ? "estimated" : occupied ? "at least one detected" : a.state === "EMPTY" ? "room empty" : "unknown";
+  $("for-v").textContent = fmtDur(a.for_s);
+  $("uptime").textContent = `running ${fmtDur(s.uptime_s)}`;
 
   const live = s.links.filter(l => l.live);
   const warmbar = $("warmbar");
@@ -1518,8 +1877,8 @@ function renderHud(s) {
     gates[i].style.opacity = r ? 0.25 + 0.75 * v : 0.15;
   }
 
-  $("log").innerHTML = s.events.slice(0, 5).map(e =>
-    `${String(Math.round(e.ago_s)).padStart(4, " ")}s ago&nbsp;&nbsp;<b style="color:${STATE_COLOR[e.state] || "inherit"}">${esc(e.state)}</b>&nbsp;&nbsp;${esc(e.source)}`
+  $("log").innerHTML = s.events.slice(0, 3).map(e =>
+    `<span class="t">${fmtDur(e.ago_s)} ago</span><b style="color:${STATE_COLOR[e.state] || "inherit"}">${esc(e.state)}</b> <span class="dbg">· ${esc(e.source)}</span>`
   ).join("<br>") || "—";
 
   const expected = s.expected_nodes * (s.expected_nodes - 1);
@@ -1537,14 +1896,16 @@ function renderHud(s) {
       : l.warm < 1 ? `warm ${(l.warm * 100).toFixed(0)}%`
       : l.calibrated && l.level !== null ? `${l.level.toFixed(1)}σ / ${l.threshold}`
       : `|z| ${Math.abs(l.z).toFixed(1)}`;
+    const deliv = l.live ? Math.min(l.rate / TX_HZ, 1) : 0;
+    const dcol = deliv >= 0.6 ? "var(--green)" : deliv >= 0.3 ? "var(--amber)" : "var(--hot)";
     return `<tr style="opacity:${l.live ? 1 : 0.35}" title="${l.calibrated
-        ? "deviation from this link's empty-room baseline, in robust sigmas / threshold"
-        : "change against this link's own last 45 s (not calibrated)"}">
-      <td>${esc(l.rx_id)} ← ${esc(l.tx_id)}</td>
+        ? "Disturbance: deviation from this link's empty-room baseline / threshold. Click the name to rename the zone."
+        : "Disturbance: change against this link's own last 45 s (not calibrated)"}">
+      <td class="zone" data-zone="${esc(pairKey(l))}">${esc(zoneName(l))}<span class="sub">${esc(l.rx_id)} ← ${esc(l.tx_id)}</span></td>
       <td class="n">${l.live ? l.rate.toFixed(0) + "/s" : "—"}</td>
-      <td class="n">${l.rssi === null ? "—" : l.rssi.toFixed(0) + " dBm"}</td>
-      <td class="n">${reading}</td>
-      <td class="n"><div class="zbar"><i style="width:${zw}%;background:${col}"></i></div></td></tr>`;
+      <td class="n"><div class="zbar" title="${(deliv * 100).toFixed(0)}%"><i style="width:${deliv * 100}%;background:${dcol}"></i></div></td>
+      <td class="n dbg">${l.rssi === null ? "—" : l.rssi.toFixed(0) + " dBm"}</td>
+      <td class="n"><span class="dbg">${reading} </span><div class="zbar" style="display:inline-block;vertical-align:middle"><i style="width:${zw}%;background:${col}"></i></div></td></tr>`;
   }).join("") : `<tr><td style="color:var(--dim)">no links yet — needs 2+ mesh nodes</td></tr>`;
 
   const n = Math.max(s.expected_nodes, s.nodes.length);
@@ -1553,17 +1914,21 @@ function renderHud(s) {
   for (let i = 0; i < n; i++) {
     const nd = s.nodes[i];
     rows.push(nd
-      ? `<div class="node"><span>${esc(nd.id)}</span><span class="mac">${esc(nd.mac)}${nd.radar ? " · radar" : ""}</span>` +
+      ? `<div class="node"><span>${esc(nd.id)}</span><span class="mac"><span class="dbg">${esc(nd.mac)} </span>${nd.radar ? "radar" : ""}</span>` +
         `<span class="st">${esc(statusLabel(nd))}</span><span class="dot" style="background:${STATUS_DOT[nd.status]}"></span></div>`
       : `<div class="node" style="opacity:.45"><span>ESP-${String(i + 1).padStart(2, "0")}</span><span class="mac">not seen</span>` +
         `<span class="st">WAITING</span><span class="dot" style="background:var(--faint)"></span></div>`);
   }
   $("nodelist").innerHTML = rows.join("");
+  const nReset = Object.values(s.board_resets || {}).reduce((x, y) => x + y, 0);
+  $("resets").hidden = !nReset;
+  $("resets").textContent = nReset ? `Board went silent and was reset automatically: ${nReset}×` : "";
 }
 
 // ---------------------------------------------------------------- camera modes
 const PRESETS = {
-  overview: { pos: new THREE.Vector3(0, 17, 21.5), rotate: 0 },
+  overview: { pos: new THREE.Vector3(0, 24, 33), rotate: 0 },
+  top: { pos: new THREE.Vector3(0, 40, 0.01), rotate: 0 },
   low: { radius: 19, height: 6.8, rotate: 0.35 },
   intro: { radius: 30, height: 16, rotate: 0.9 },
 };
@@ -1603,6 +1968,17 @@ $("findings-close").addEventListener("click", () => setFindings(false));
 findingsEl.addEventListener("click", e => { if (e.target === findingsEl) setFindings(false); });
 findingsEl.addEventListener("keydown", e => { if (e.key === "Escape") setFindings(false); });
 $("info-btn").addEventListener("click", () => setInfo(!$("info").classList.contains("show")));
+// Details: engineering readouts (MACs, dBm, link deviation, radar gates, event
+// sources) are hidden by default and remembered per browser.
+const DETAILS_KEY = "mesh.details";
+function setDetails(on) {
+  document.body.classList.toggle("details", on);
+  $("details-btn").classList.toggle("on", on);
+  $("details-btn").setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem(DETAILS_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+}
+$("details-btn").addEventListener("click", () => setDetails(!document.body.classList.contains("details")));
+try { setDetails(localStorage.getItem(DETAILS_KEY) === "1"); } catch { setDetails(false); }
 
 // ---------------------------------------------------------------- data feed
 let socket = null;
@@ -1615,13 +1991,14 @@ function connect() {
     // A restarted server forgets the answer to "how many ESPs?" and falls
     // back to its default; a page that stayed open would then show 3 nodes /
     // 6 links for a 2-node setup. Re-send the choice on every (re)connect.
+    if (sleepZone) sendSleepZone();
     if (chosenNodes) {
       fetch("/api/nodes", { method: "POST", headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ nodes: chosenNodes }) }).catch(() => {});
     }
   };
   socket.onmessage = ev => {
-    try { const msg = JSON.parse(ev.data); if (msg.type === "state") applyState(msg); }
+    try { const msg = JSON.parse(ev.data); if (msg.type === "state" && !replay) applyState(msg); }
     catch (err) { console.error("bad state message", err); }
   };
   socket.onclose = () => { $("conn").classList.add("show"); setTimeout(connect, 1500); };
@@ -1629,6 +2006,74 @@ function connect() {
 }
 connect();
 ensureTowers(3);
+
+// ---------------------------------------------------------------- timeline + replay
+// The server indexes every logged step (0.5 s); the ribbon shows the state over
+// the window and the scrubber replays the full logged snapshot at any moment.
+let replay = false, histWin = 3600, histData = null, scrubTimer = null;
+const RIBBON = { "MOVING": "#ff6a2a", "STILL PRESENCE": "#ffb547", "RECENT MOTION": "#e3a465", "EMPTY": "#3a6f80",
+  "NO MOTION": "#56657a", "WARMING UP": "#2a313b", "NO SIGNAL": "#1a1f26" };
+const OCCUPIED = new Set(["MOVING", "STILL PRESENCE", "RECENT MOTION"]);
+const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: histWin <= 3600 ? "2-digit" : undefined });
+
+async function loadHistory() {
+  try { histData = await (await fetch(`/api/history?seconds=${histWin}`)).json(); } catch { return; }
+  drawRibbon(); renderKpis();
+}
+function drawRibbon() {
+  const p = prepCanvas($("ribbon")); if (!p || !histData) return;
+  const [g, w, h] = p, { from, now, segments } = histData, span = now - from;
+  g.fillStyle = "rgba(255,255,255,0.03)"; g.fillRect(0, 0, w, h);
+  for (const [a, b, st] of segments) {
+    g.fillStyle = RIBBON[st] || "#2a313b";
+    g.fillRect((a - from) / span * w, 3, Math.max((b - a) / span * w, 1), h - 6);
+  }
+  $("pb-from").textContent = hhmm(from);
+}
+function renderKpis() {
+  if (!histData) return;
+  const { now, segments } = histData;
+  let covered = 0, occ = 0, events = 0, lastMove = null;
+  for (const [a, b, st] of segments) {
+    covered += b - a;
+    if (OCCUPIED.has(st)) occ += b - a;
+    if (st === "MOVING") { events++; lastMove = b; }
+  }
+  $("k-occ").textContent = covered > 0 ? `${Math.round(occ / covered * 100)}%` : "—";
+  $("k-ev").textContent = String(events);
+  const cur = segments.length ? segments[segments.length - 1][2] : null;
+  $("k-last").textContent = cur === "MOVING" ? "now" : lastMove ? fmtDur(now - lastMove) : "—";
+  $("kpi-win").textContent = histWin <= 3600 ? "last hour" : "last 24 h";
+}
+function goLive() {
+  replay = false; $("scrub").value = 1000; $("pb-live").classList.add("on");
+  $("pb-time").textContent = "LIVE"; $("pb-time").classList.remove("replay");
+  if (latest) renderHud(latest);
+}
+$("scrub").addEventListener("input", () => {
+  if (!histData) return;
+  const v = Number($("scrub").value);
+  if (v >= 998) { goLive(); return; }
+  replay = true; $("pb-live").classList.remove("on");
+  const t = histData.from + v / 1000 * (histData.now - histData.from);
+  $("pb-time").textContent = `REPLAY ${hhmm(t)}`; $("pb-time").classList.add("replay");
+  clearTimeout(scrubTimer);
+  scrubTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`/api/at?t=${t}`);
+      if (r.ok && replay) applyState(await r.json());
+    } catch { /* keep the last frame */ }
+  }, 60);
+});
+$("pb-live").addEventListener("click", goLive);
+document.querySelectorAll("#playback [data-win]").forEach(b => b.addEventListener("click", () => {
+  histWin = Number(b.dataset.win);
+  document.querySelectorAll("#playback [data-win]").forEach(x => x.classList.toggle("on", x === b));
+  goLive(); loadHistory();
+}));
+loadHistory();
+setInterval(() => { if (!replay) loadHistory(); }, 5000);
+addEventListener("resize", drawRibbon);
 
 // ---------------------------------------------------------------- setup dialog
 const LAST_KEY = "mesh.nodes";
@@ -1720,6 +2165,7 @@ function frame() {
     tw.tag.style.left = `${(tmp.x * 0.5 + 0.5) * innerWidth}px`;
     tw.tag.style.top = `${(-tmp.y * 0.5 + 0.5) * innerHeight}px`;
   });
+  for (const r of rulerTags) placeTag(r.el, r.p, camMode !== "intro");
   for (const el of motionTags.values()) {
     const on = el.dataset.on === "1" && el.arc && el.arc.curve;
     if (on) { el.arc.curve.getPoint(0.5, midPoint); midPoint.y += 0.9; }
@@ -1775,19 +2221,31 @@ function frame() {
       for (let k = 0; k < 45; k++) spawnPuff(2, px, pz);
     }
     personPoint.set(px, SHADE_H + 0.55, pz);
-    targetTag.innerHTML = `${person.onTarget < 1 ? "PERSON · LAST SEEN" : "PERSON"}<span class="s">~${person.meters.toFixed(2)} m from ${esc(person.node)}` +
-      ` · ${out ? "beyond the map edge" : person.bearingKnown ? `toward ${esc(person.via || "link")}` : "direction unknown"}</span>`;
+    targetTag.innerHTML = `${person.onTarget < 1 ? "PERSON · LAST SEEN" : "PERSON"}<span class="s">~${person.meters.toFixed(1)} m${out ? " · off map" : ""}</span>`;
     targetTag.style.color = person.moving ? "#d08cff" : "#a98bff";
     // smoke: drifting off it while there, spiralling in as it forms, blown out as it goes
-    puffDebt[0] += dt * (person.moving ? 55 : 28) * form;
-    puffDebt[1] += arriving && rise < 0.75 ? dt * 260 * cocoon : 0;
-    puffDebt[2] += leaving ? dt * 300 * cocoon : 0;
+    puffDebt[0] += 0;   // no ambient smoke; arrival and departure keep a short burst
+    puffDebt[1] += arriving && rise < 0.75 ? dt * 70 * cocoon : 0;
+    puffDebt[2] += leaving ? dt * 80 * cocoon : 0;
     for (let mode = 0; mode < 3; mode++) {
       puffDebt[mode] = Math.min(puffDebt[mode], 40);
       while (puffDebt[mode] >= 1) { puffDebt[mode] -= 1; spawnPuff(mode, px, pz); }
     }
   }
   placeTag(targetTag, personPoint, !!person.radar && form > 0.6);
+  // someone standing at a board: stack the person's label above the board's instead of on it
+  if (targetTag.style.display !== "none") {
+    const tx = parseFloat(targetTag.style.left), ty = parseFloat(targetTag.style.top);
+    for (const tw of towers) {
+      if (!tw.group.visible || tw.tag.style.display === "none") continue;
+      const bx = parseFloat(tw.tag.style.left), by = parseFloat(tw.tag.style.top);
+      if (Math.abs(tx - bx) < 90 && Math.abs(ty - by) < 50) {
+        targetTag.style.left = `${bx}px`;
+        targetTag.style.top = `${by - tw.tag.offsetHeight - 6}px`;
+        break;
+      }
+    }
+  }
   updatePuffs(dt, px, pz);
   waveT = Math.min(waveT + dt / 1.1, 1);
   wave.visible = waveT < 1;
