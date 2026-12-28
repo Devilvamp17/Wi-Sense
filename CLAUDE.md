@@ -14,8 +14,14 @@ Context for any Claude (or person) picking up this repo. Read this first, then
 - Run every command from `ESP32-CSI-Tool/` unless stated otherwise.
 - Stop the live dashboard before flashing or recording: it holds the serial port
   (flash fails with `StopIteration`).
-- Keep the tactical-map look of `mesh.html` (3D terrain, towers, arcs, person
-  figure). Extend it, don't replace it.
+- `mesh.html` is a **room view**, not a landscape: a flat floor with a fine grid,
+  a skeleton room around the boards (wireframe walls with studs, a door outline
+  per side wall, metre rulers on the floor), towers, link arcs, the radar ring and
+  the person figure. Everything drawn on the map must carry data. Do not bring
+  back decorative scenery (the procedural mountain range, cloud sea, glowing rim
+  ring and dotted "starfield" were removed on 2026-12-04 for that reason).
+  The HUD hides engineering readouts (MACs, dBm, link sigma, radar gates) behind
+  the **Details** button; keep the default view free of them.
 
 ## What the project is
 
@@ -70,14 +76,16 @@ Two generations live in the repo:
 
 | File | Role |
 |---|---|
-| `mesh_engine.py` | Live state: nodes, directed links, radar, activity. Per link: last 64 CSI frames → drop null/pilot bins → Hampel → `effective_rank`. Calibrated: active while `|rank − empty median| / spread ≥ threshold`. Uncalibrated: 6 s vs 45 s contrast, catches motion onset only. |
-| `dashboard/mesh_server.py` | FastAPI server. `--ports <port...>` (live), `--demo` (simulated), `--nodes 2\|3`, `--http-port` (default 8002), `--profile`. Routes: `GET /`, `GET /api/state`, `POST /api/nodes`, `WS /ws`. Logs to `logs/`. |
-| `dashboard/static/mesh.html` | Single-file Three.js dashboard: shader terrain with grid floor, clouds, towers per board, link arcs, person figure, fusion table, findings. Board positions come from distances saved in localStorage (`mesh.layout.v3`, editable via **Change** in the Nodes panel). The radar board is the apex, drawn behind the other two. |
+| `mesh_engine.py` | Live state: nodes, directed links, radar, activity. Per link: last 64 CSI frames → drop null/pilot bins → Hampel → `effective_rank`. Calibrated: active while `|rank − empty median| / spread ≥ threshold`. Uncalibrated: 6 s vs 45 s contrast, catches motion onset only. A disturbed link while the radar sees someone and its energy has been quiet for 4 s reads STILL PRESENCE ("someone still near <link>"), not MOVING: a still person sitting on a link keeps it above baseline (2026-12-04 takes: seated-on-link 0% → 58–87% still, walking unchanged ≥ 94% moving, empty unchanged). |
+| `dashboard/mesh_server.py` | FastAPI server. `--ports <port...>` (live), `--demo` (simulated), `--nodes 2\|3`, `--http-port` (default 8002), `--profile`, `--reset-after` (seconds of silence before it resets a USB board via RTS; default 6, 0 = never), `--sleep-zone FROM-TO` (metres from the radar where the bed is). Routes: `GET /`, `GET /api/state`, `GET /api/history?seconds=` (state segments for the timeline), `GET /api/at?t=` (the logged snapshot at a past moment, for replay), `POST /api/sleep_zone`, `POST /api/nodes`, `WS /ws`. Logs to `logs/`; on start it indexes the last 24 h of session logs so the timeline survives a restart. |
+| `dashboard/static/mesh.html` | Single-file Three.js dashboard: flat room floor (grid inside a wall outline sized from the board layout; disturbed links glow and rise along their path), towers per board, link arcs, radar ring, person figure. Bottom: view modes (Tour / Overview / Top-down / Close-up) and a timeline ribbon (1 h / 24 h) whose scrubber replays any logged moment; left: Activity KPIs (occupied %, motion events, since motion). Links are named zones (click to rename, `mesh.zones` in localStorage) with delivery = rate ÷ 40. HUD: room status with People (`0` / `1+`, or the engine's count once it has one) and time in state, sensors, links, nodes, a Details toggle, Info and Findings. Board positions come from distances saved in localStorage (`mesh.layout.v3`, editable via **Change** in the Nodes panel). The radar board is the apex, drawn behind the other two. |
 | `mmwave.py` | Decodes S3KM1110 report frames (`F4 F3 F2 F1 … F8 F7 F6 F5`). Distance is raw units; not tape-verified. |
 | `mesh_record.py` | Records raw serial lines with a human-stated label → `har/recordings/mesh/<ts>_<label>.lines` (not tracked in git). |
 | `mesh_calibrate.py` | Empty-room recording(s) → `har/rooms/mesh/profile.json` (tracked). `--check <second empty>` is the null control. |
 | `mesh_sim.py`, `mesh_check.py` | Simulator for `--demo`; quick link-health check. |
-| `test_mesh_engine.py`, `test_mmwave.py` | Tests (21 + 5). |
+| `sleep_rule.py` | Rest / sleep labels (AWAY, AWAKE, RESTING, LIKELY ASLEEP, RESTLESS) from radar movement, actigraphy-style: a second with relative energy change > 0.15 is a movement second, a 30 s epoch with ≥ 5 is moving, still 20 min while present reads as asleep (dated from the start of the stillness). Uses radar energy change, not the engine's MOVING state, which fires for a still person sitting on a link. Describes a zone (bed distance band), never a person; zone presence comes from the zone gates' energy, not the module's single distance (which follows a walker). A zone only isolates someone if others stay at least one gate (0.7 m) nearer or farther from the radar. Thresholds from the 2026-12-04 takes; not yet scored on an overnight recording. |
+| `test_mesh_engine.py`, `test_mmwave.py`, `test_sleep_rule.py` | Tests (31 + 5 + 5). |
+| `espfi_v2.py`, `espfi_v2_round2.py`, `espfi_authors_models.py`, `benchmark_espfi.py` | Activity-recognition comparison on the public ESP-Fi HAR set (person-disjoint: test = participant 1). Models ranked by leave-one-person-out CV over participants 2-8 (490 files). Old pipeline 53.9%, MultiRocket on relative amplitude 74.7% (p < 0.001), authors' LSTM 41-51% on participant 1. Results: `espfi_v2_results.json`. Needs xgboost, lightgbm, aeon in lstm_env and `brew install libomp`. |
 
 ## Current hardware (as of 2026-12-04)
 
@@ -153,16 +161,27 @@ csi_env/bin/python har/mesh_record.py --label empty --duration 90 --ports <ports
 csi_env/bin/python har/mesh_calibrate.py har/recordings/mesh/<ts1>_empty.lines --check har/recordings/mesh/<ts2>_empty.lines
 ```
 
-**The committed `profile.json` is stale.** It was recorded on 2026-12-02 with
-the C3 as the receiver. Its link keys don't match the current
-radar-board-on-USB setup, so Wi-Fi motion runs uncalibrated (onset-only, 45 s
-warm-up) until someone recalibrates.
+`profile.json` was recalibrated on 2026-12-04 for the three-ESP32 setup
+(radar board on USB). Besides each link's empty-room baseline it now holds a
+**radar baseline**: presence is decided from the radar's per-gate energy (90th
+percentile over 6 s) against the empty room, not from the module's own present
+flag, which dropped a seated person for a full minute. Recalibrate after any
+board moves.
+
+**Through-door layout (2026-12-05).** Laptop + ESP-02 + radar outside a closed
+door, ESP-01/ESP-03 inside, ~4 m apart. Calibration:
+`har/rooms/mesh/throughdoor_wifi_profile.json` (`"radar_off": true`: the radar
+behind the door gave 93% false presence on an empty null check, so it is
+ignored). Held-out takes: empty → NO MOTION 100% (left link over threshold 0%),
+one person walking inside → MOVING 99% (left link 77%). Wi-Fi sees motion
+through the door, not still people or a count.
 
 ### 4. Tests
 
 ```bash
 csi_env/bin/python har/test_mesh_engine.py
 csi_env/bin/python har/test_mmwave.py
+csi_env/bin/python har/test_sleep_rule.py
 csi_env/bin/python har/dashboard/test_dashboard.py
 csi_env/bin/python har/dashboard/test_rank_dashboard.py
 ```
@@ -178,7 +197,6 @@ csi_env/bin/python har/dashboard/test_rank_dashboard.py
 
 ## Open items
 
-- Recalibrate the mesh profile for the three-ESP32 setup (see step 3).
 - The board distances in the map (1.6 m between side boards, 2.2 m from each
   side board to the radar board) are guesses. Tape-measure them and enter them
   via **Change** in the Nodes panel.

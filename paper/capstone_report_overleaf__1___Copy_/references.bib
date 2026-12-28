@@ -1,0 +1,531 @@
+%=======================================================================
+%  BIBLIOGRAPHY
+%
+%  !! VERIFICATION REQUIRED BEFORE SUBMISSION !!
+%
+%  Two entries are confirmed against the project's own source documents:
+%    - abuhoureyah2024wifi   (the reference method)
+%    - meneghello2023dataset (the benchmark reference)
+%
+%  Every other entry was assembled from the standard literature of the field.
+%  The papers themselves are real and are the correct sources for the claims
+%  they support, but volume, issue, page and year fields have NOT been checked
+%  against the publications. Verify each one (IEEE Xplore, ACM DL, DOI) and
+%  correct the details before submitting. Do not submit unverified metadata.
+%=======================================================================
+
+%----------------------- REFERENCE METHOD & BENCHMARK ------------------
+@article{abuhoureyah2024wifi,
+  author  = {Abuhoureyah, Fahd and Wong, Yan Chiew and Mohd Isira, Ahmad Sadhiqin},
+  title   = {{WiFi}-based human activity recognition through wall using deep learning},
+  journal = {Engineering Applications of Artificial Intelligence},
+  volume  = {127},
+  pages   = {107171},
+  year    = {2024},
+}
+
+@article{meneghello2023dataset,
+  author  = {Meneghello, Francesca and Dal Fabbro, Nicol\`{o} and Garlisi, Domenico
+             and Tinnirello, Ilenia and Rossi, Michele},
+  title   = {A {CSI} dataset for wireless human sensing on 80 {MHz} {Wi-Fi} channels},
+  journal = {IEEE Communications Magazine},
+  volume  = {61},
+  number  = {9},
+  pages   = {146--152},
+  month   = sep,
+  year    = {2023},
+}
+
+%----------------------- CSI FUNDAMENTALS & PLATFORMS ------------------
+@article{halperin2011tool,
+  author  = {Halperin, Daniel and Hu, Wenjun and Sheth, Anmol and Wetherall, David},
+  title   = {Tool release: Gathering 802.11n traces with channel state information},
+  journal = {ACM SIGCOMM Computer Communication Review},
+  volume  = {41},
+  number  = {1},
+  pages   = {53},
+  year    = {2011},
+}
+
+@article{yang2013rssi,
+  author  = {Yang, Zheng and Zhou, Zimu and Liu, Yunhao},
+  title   = {From {RSSI} to {CSI}: Indoor localization via channel response},
+  journal = {ACM Computing Surveys},
+  volume  = {46},
+  number  = {2},
+  pages   = {1--32},
+  year    = {2013},
+}
+
+@article{ma2019wifisensing,
+  author  = {Ma, Yongsen and Zhou, Gang and Wang, Shuangquan},
+  title   = {{WiFi} sensing with channel state information: A survey},
+  journal = {ACM Computing Surveys},
+  volume  = {52},
+  number  = {3},
+  pages   = {1--36},
+  year    = {2019},
+}
+
+@inproceedings{wang2015understanding,
+  author    = {Wang, Wei and Liu, Alex X. and Shahzad, Muhammad and Ling, Kang
+               and Lu, Sanglu},
+  title     = {Understanding and modeling of {WiFi} signal based human activity
+               recognition},
+  booktitle = {Proceedings of the 21st Annual International Conference on Mobile
+               Computing and Networking (MobiCom)},
+  pages     = {65--76},
+  year      = {2015},
+}
+
+@inproceedings{adib2013seethrough,
+  author    = {Adib, Fadel and Katabi, Dina},
+  title     = {See through walls with {WiFi}!},
+  booktitle = {Proceedings of the ACM SIGCOMM Conference},
+  pages     = {75--86},
+  year      = {2013},
+}
+
+@inproceedings{pu2013wisee,
+  author    = {Pu, Qifan and Gupta, Sidhant and Gollakota, Shyamnath and Patel, Shwetak},
+  title     = {Whole-home gesture recognition using wireless signals},
+  booktitle = {Proceedings of the 19th Annual International Conference on Mobile
+               Computing and Networking (MobiCom)},
+  pages     = {27--38},
+  year      = {2013},
+}
+
+@inproceedings{wang2014eeyes,
+  author    = {Wang, Yan and Liu, Jian and Chen, Yingying and Gruteser, Marco
+               and Yang, Jie and Liu, Hongbo},
+  title     = {{E-eyes}: Device-free location-oriented activity identification
+               using fine-grained {WiFi} signatures},
+  booktitle = {Proceedings of the 20th Annual International Conference on Mobile
+               Computing and Networking (MobiCom)},
+  pages     = {617--628},
+  year      = {2014},
+}
+
+@inproceedings{zheng2019widar,
+  author    = {Zheng, Yue and Zhang, Yi and Qian, Kun and Zhang, Guidong and
+               Liu, Yunhao and Wu, Chenshu and Yang, Zheng},
+  title     = {Zero-effort cross-domain gesture recognition with {Wi-Fi}},
+  booktitle = {Proceedings of the 17th Annual International Conference on Mobile
+               Systems, Applications, and Services (MobiSys)},
+  pages     = {313--325},
+  year      = {2019},
+}
+
+%----------------------- DEEP LEARNING FOR CSI HAR ---------------------
+@article{yousefi2017survey,
+  author  = {Yousefi, Siamak and Narui, Hirokazu and Dayal, Sankalp and
+             Ermon, Stefano and Valaee, Shahrokh},
+  title   = {A survey on behavior recognition using {WiFi} channel state information},
+  journal = {IEEE Communications Magazine},
+  volume  = {55},
+  number  = {10},
+  pages   = {98--104},
+  year    = {2017},
+}
+
+@article{hochreiter1997long,
+  author  = {Hochreiter, Sepp and Schmidhuber, J{\"u}rgen},
+  title   = {Long short-term memory},
+  journal = {Neural Computation},
+  volume  = {9},
+  number  = {8},
+  pages   = {1735--1780},
+  year    = {1997},
+}
+
+@article{chen2019attention,
+  author  = {Chen, Zhenghua and Zhang, Le and Jiang, Chaoyang and Cao, Zhiguang
+             and Cui, Wei},
+  title   = {{WiFi} {CSI} based passive human activity recognition using attention
+             based {BLSTM}},
+  journal = {IEEE Transactions on Mobile Computing},
+  volume  = {18},
+  number  = {11},
+  pages   = {2714--2724},
+  year    = {2019},
+}
+
+@inproceedings{zou2018deepsense,
+  author    = {Zou, Han and Zhou, Yuxun and Yang, Jianfei and Gu, Weixi and
+               Xie, Lihua and Spanos, Costas},
+  title     = {{DeepSense}: Device-free human activity recognition via autoencoder
+               long-term recurrent convolutional network},
+  booktitle = {IEEE International Conference on Communications (ICC)},
+  pages     = {1--6},
+  year      = {2018},
+}
+
+@inproceedings{jiang2018towards,
+  author    = {Jiang, Wenjun and Miao, Chenglin and Ma, Fenglong and Yao, Shuochao
+               and Wang, Yaqing and Yuan, Ye and Xue, Hongfei and Song, Chen and
+               Ma, Xin and Koutsonikolas, Dimitrios and Xu, Wenyao and Su, Lu},
+  title     = {Towards environment independent device free human activity recognition},
+  booktitle = {Proceedings of the 24th Annual International Conference on Mobile
+               Computing and Networking (MobiCom)},
+  pages     = {289--304},
+  year      = {2018},
+}
+
+@article{yang2023sensefi,
+  author  = {Yang, Jianfei and Chen, Xinyan and Zou, Han and Wang, Dazhuo and
+             Xu, Qianwen and Xie, Lihua},
+  title   = {{SenseFi}: A library and benchmark on deep-learning-empowered {WiFi}
+             human sensing},
+  journal = {Patterns},
+  volume  = {4},
+  number  = {3},
+  pages   = {100703},
+  year    = {2023},
+}
+
+@article{breiman2001random,
+  author  = {Breiman, Leo},
+  title   = {Random forests},
+  journal = {Machine Learning},
+  volume  = {45},
+  number  = {1},
+  pages   = {5--32},
+  year    = {2001},
+}
+
+%----------------------- COMMODITY & EMBEDDED PLATFORMS ----------------
+@inproceedings{gringoli2019nexmon,
+  author    = {Gringoli, Francesco and Schulz, Matthias and Link, Jakob and
+               Hollick, Matthias},
+  title     = {Free your {CSI}: A channel state information extraction platform
+               for modern {Wi-Fi} chipsets},
+  booktitle = {Proceedings of the 13th International Workshop on Wireless Network
+               Testbeds, Experimental Evaluation and Characterization (WiNTECH)},
+  pages     = {21--28},
+  year      = {2019},
+}
+
+@inproceedings{hernandez2020lightweight,
+  author    = {Hernandez, Steven M. and Bulut, Eyuphan},
+  title     = {Lightweight and standalone {IoT} based {WiFi} sensing for active
+               repositioning and mobility},
+  booktitle = {IEEE 21st International Symposium on a World of Wireless, Mobile
+               and Multimedia Networks (WoWMoM)},
+  pages     = {277--286},
+  year      = {2020},
+}
+
+@inproceedings{atif2020wiesp,
+  author    = {Atif, Muhammad and Muralidharan, Shapna and Ko, Heedong and
+               Yoo, Byounghyun},
+  title     = {{Wi-ESP}: A tool for {CSI}-based device-free {Wi-Fi} sensing},
+  booktitle = {IEEE International Conference on Communications Workshops},
+  year      = {2020},
+}
+
+@article{hernandez2023edge,
+  author  = {Hernandez, Steven M. and Bulut, Eyuphan},
+  title   = {{WiFi} sensing on the edge: Signal processing techniques and
+             challenges for real-world systems},
+  journal = {IEEE Communications Surveys \& Tutorials},
+  volume  = {25},
+  number  = {1},
+  pages   = {46--76},
+  year    = {2023},
+}
+
+@inproceedings{forbes2020raspberry,
+  author    = {Forbes, Grant and Massie, Stewart and Craw, Susan},
+  title     = {{WiFi}-based human activity recognition using {Raspberry Pi}},
+  booktitle = {IEEE 32nd International Conference on Tools with Artificial
+               Intelligence (ICTAI)},
+  pages     = {722--730},
+  year      = {2020},
+}
+
+@article{meneghello2023sharp,
+  author  = {Meneghello, Francesca and Garlisi, Domenico and Dal Fabbro, Nicol\`{o}
+             and Tinnirello, Ilenia and Rossi, Michele},
+  title   = {{SHARP}: Environment and person independent activity recognition with
+             commodity {IEEE} 802.11 access points},
+  journal = {IEEE Transactions on Mobile Computing},
+  volume  = {22},
+  number  = {10},
+  pages   = {6160--6175},
+  year    = {2023},
+}
+
+@article{schafer2021nexmon,
+  author  = {Sch{\"a}fer, Jakob and Barrsiwal, Bastian Raj and Kokhkharova, Muyassar
+             and Adil, Hannan and Liebehenschel, Jens},
+  title   = {Human activity recognition using {CSI} information with {Nexmon}},
+  journal = {Applied Sciences},
+  volume  = {11},
+  number  = {19},
+  pages   = {8860},
+  year    = {2021},
+}
+
+@manual{ieee80211-2020,
+  title        = {{IEEE} Standard for Information Technology---Telecommunications
+                  and Information Exchange between Systems---Local and Metropolitan
+                  Area Networks---Specific Requirements---Part 11: Wireless {LAN}
+                  Medium Access Control ({MAC}) and Physical Layer ({PHY})
+                  Specifications},
+  organization = {IEEE},
+  number       = {IEEE Std 802.11-2020},
+  year         = {2021},
+}
+
+%----------------------- SIGNAL PROCESSING & DENOISING -----------------
+@article{hampel1974influence,
+  author  = {Hampel, Frank R.},
+  title   = {The influence curve and its role in robust estimation},
+  journal = {Journal of the American Statistical Association},
+  volume  = {69},
+  number  = {346},
+  pages   = {383--393},
+  year    = {1974},
+}
+
+@article{donoho1995denoising,
+  author  = {Donoho, David L.},
+  title   = {De-noising by soft-thresholding},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {41},
+  number  = {3},
+  pages   = {613--627},
+  year    = {1995},
+}
+
+@book{daubechies1992ten,
+  author    = {Daubechies, Ingrid},
+  title     = {Ten Lectures on Wavelets},
+  publisher = {Society for Industrial and Applied Mathematics},
+  address   = {Philadelphia, PA},
+  year      = {1992},
+}
+
+@article{lee2019pywavelets,
+  author  = {Lee, Gregory R. and Gommers, Ralf and Waselewski, Filip and
+             Wohlfahrt, Kai and O'Leary, Aaron},
+  title   = {{PyWavelets}: A {Python} package for wavelet analysis},
+  journal = {Journal of Open Source Software},
+  volume  = {4},
+  number  = {36},
+  pages   = {1237},
+  year    = {2019},
+}
+
+@article{virtanen2020scipy,
+  author  = {Virtanen, Pauli and Gommers, Ralf and Oliphant, Travis E. and others},
+  title   = {{SciPy} 1.0: Fundamental algorithms for scientific computing in {Python}},
+  journal = {Nature Methods},
+  volume  = {17},
+  number  = {3},
+  pages   = {261--272},
+  year    = {2020},
+}
+
+@article{harris2020numpy,
+  author  = {Harris, Charles R. and Millman, K. Jarrod and van der Walt,
+             St{\'e}fan J. and others},
+  title   = {Array programming with {NumPy}},
+  journal = {Nature},
+  volume  = {585},
+  number  = {7825},
+  pages   = {357--362},
+  year    = {2020},
+}
+
+@article{pedregosa2011scikit,
+  author  = {Pedregosa, Fabian and Varoquaux, Ga{\"e}l and Gramfort, Alexandre
+             and others},
+  title   = {Scikit-learn: Machine learning in {Python}},
+  journal = {Journal of Machine Learning Research},
+  volume  = {12},
+  pages   = {2825--2830},
+  year    = {2011},
+}
+
+@inproceedings{paszke2019pytorch,
+  author    = {Paszke, Adam and Gross, Sam and Massa, Francisco and others},
+  title     = {{PyTorch}: An imperative style, high-performance deep learning library},
+  booktitle = {Advances in Neural Information Processing Systems 32 (NeurIPS)},
+  pages     = {8024--8035},
+  year      = {2019},
+}
+
+@article{hunter2007matplotlib,
+  author  = {Hunter, John D.},
+  title   = {Matplotlib: A 2{D} graphics environment},
+  journal = {Computing in Science \& Engineering},
+  volume  = {9},
+  number  = {3},
+  pages   = {90--95},
+  year    = {2007},
+}
+
+@article{zeng2019farsense,
+  author  = {Zeng, Youwei and Wu, Dan and Xiong, Jie and Yi, Enze and Gao, Ruiyang
+             and Zhang, Daqing},
+  title   = {{FarSense}: Pushing the range limit of {WiFi}-based respiration sensing
+             with {CSI} ratio of two antennas},
+  journal = {Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous
+             Technologies},
+  volume  = {3},
+  number  = {3},
+  pages   = {1--26},
+  year    = {2019},
+}
+
+%----------------------- EVALUATION METHODOLOGY ------------------------
+@article{kaufman2012leakage,
+  author  = {Kaufman, Shachar and Rosset, Saharon and Perlich, Claudia and
+             Stitelman, Ori},
+  title   = {Leakage in data mining: Formulation, detection, and avoidance},
+  journal = {ACM Transactions on Knowledge Discovery from Data},
+  volume  = {6},
+  number  = {4},
+  pages   = {1--21},
+  year    = {2012},
+}
+
+@article{roberts2017crossvalidation,
+  author  = {Roberts, David R. and Bahn, Volker and Ciuti, Simone and others},
+  title   = {Cross-validation strategies for data with temporal, spatial,
+             hierarchical, or phylogenetic structure},
+  journal = {Ecography},
+  volume  = {40},
+  number  = {8},
+  pages   = {913--929},
+  year    = {2017},
+}
+
+@article{varoquaux2018cross,
+  author  = {Varoquaux, Ga{\"e}l},
+  title   = {Cross-validation failure: Small sample sizes lead to large error bars},
+  journal = {NeuroImage},
+  volume  = {180},
+  pages   = {68--77},
+  year    = {2018},
+}
+
+%----------------------- APPLICATION DOMAIN ----------------------------
+@article{wang2017devicefree,
+  author  = {Wang, Jie and Zhang, Liqiong and Wang, Xiaorui and Gao, Qinghua},
+  title   = {Device-free human activity recognition using commercial {WiFi} devices},
+  journal = {IEEE Journal on Selected Areas in Communications},
+  volume  = {35},
+  number  = {5},
+  pages   = {1118--1131},
+  year    = {2017},
+}
+
+@article{wang2017rtfall,
+  author  = {Wang, Hao and Zhang, Daqing and Wang, Yasha and Ma, Junyi and
+             Wang, Yuxiang and Li, Shengjie},
+  title   = {{RT-Fall}: A real-time and contactless fall detection system with
+             commodity {WiFi} devices},
+  journal = {IEEE Transactions on Mobile Computing},
+  volume  = {16},
+  number  = {2},
+  pages   = {511--526},
+  year    = {2017},
+}
+
+@article{palipana2017falldefi,
+  author  = {Palipana, Sameera and Rojas, David and Agrawal, Piyush and Pesch, Dirk},
+  title   = {{FallDeFi}: Ubiquitous fall detection using commodity {Wi-Fi} devices},
+  journal = {Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous
+             Technologies},
+  volume  = {1},
+  number  = {4},
+  pages   = {1--25},
+  year    = {2017},
+}
+
+@article{lara2013survey,
+  author  = {Lara, Oscar D. and Labrador, Miguel A.},
+  title   = {A survey on human activity recognition using wearable sensors},
+  journal = {IEEE Communications Surveys \& Tutorials},
+  volume  = {15},
+  number  = {3},
+  pages   = {1192--1209},
+  year    = {2013},
+}
+
+@misc{who2021falls,
+  author       = {{World Health Organization}},
+  title        = {Falls},
+  howpublished = {Fact sheet. Internet: \url{https://www.who.int/news-room/fact-sheets/detail/falls}},
+  year         = {2021},
+  note         = {Accessed: \TODO{insert access date}},
+}
+
+@misc{un2022ageing,
+  author       = {{United Nations, Department of Economic and Social Affairs,
+                  Population Division}},
+  title        = {World Population Ageing 2020 Highlights},
+  howpublished = {United Nations, New York},
+  year         = {2020},
+  note         = {Accessed: \TODO{insert access date}},
+}
+
+% ---- Added December 2026: phase two (Chapters 5 and 6) ----
+@article{wen2026espfi,
+  author  = {Wen, Zhiwei and Ruan, Yanlin and Wang, Xiaoye and Zhou, Junjie and Gao, Hongliang and Li, Tao},
+  title   = {{ESP-Fi HAR}: A low-power {WiFi} {CSI} dataset for ad-hoc {IoT} human activity recognition},
+  journal = {Ad Hoc Networks}, volume = {186}, pages = {104192}, year = {2026},
+  doi     = {10.1016/j.adhoc.2026.104192}}
+@article{dempster2020rocket,
+  author  = {Dempster, Angus and Petitjean, Fran{\c{c}}ois and Webb, Geoffrey I.},
+  title   = {{ROCKET}: Exceptionally fast and accurate time series classification using random convolutional kernels},
+  journal = {Data Mining and Knowledge Discovery}, volume = {34}, number = {5}, pages = {1454--1495}, year = {2020}}
+@inproceedings{dempster2021minirocket,
+  author    = {Dempster, Angus and Schmidt, Daniel F. and Webb, Geoffrey I.},
+  title     = {{MiniRocket}: A very fast (almost) deterministic transform for time series classification},
+  booktitle = {Proceedings of the 27th ACM SIGKDD Conference on Knowledge Discovery and Data Mining},
+  pages     = {248--257}, year = {2021}}
+@article{tan2022multirocket,
+  author  = {Tan, Chang Wei and Dempster, Angus and Bergmeir, Christoph and Webb, Geoffrey I.},
+  title   = {{MultiRocket}: Multiple pooling operators and transformations for fast and effective time series classification},
+  journal = {Data Mining and Knowledge Discovery}, volume = {36}, number = {5}, pages = {1623--1646}, year = {2022}}
+@inproceedings{salehinejad2022litehar,
+  author    = {Salehinejad, Hojjat and Valaee, Shahrokh},
+  title     = {{LiteHAR}: Lightweight human activity recognition from {WiFi} signals with random convolution kernels},
+  booktitle = {IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  pages     = {4068--4072}, year = {2022}}
+@article{middlehurst2024aeon,
+  author  = {Middlehurst, Matthew and Ismail-Fawaz, Ali and Guillaume, Antoine and others},
+  title   = {aeon: A {Python} toolkit for learning from time series},
+  journal = {Journal of Machine Learning Research}, volume = {25}, number = {289}, pages = {1--10}, year = {2024}}
+@inproceedings{chen2016xgboost,
+  author    = {Chen, Tianqi and Guestrin, Carlos},
+  title     = {{XGBoost}: A scalable tree boosting system},
+  booktitle = {Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining},
+  pages     = {785--794}, year = {2016}}
+@inproceedings{ke2017lightgbm,
+  author    = {Ke, Guolin and Meng, Qi and Finley, Thomas and Wang, Taifeng and Chen, Wei and Ma, Weidong and Ye, Qiwei and Liu, Tie-Yan},
+  title     = {{LightGBM}: A highly efficient gradient boosting decision tree},
+  booktitle = {Advances in Neural Information Processing Systems 30 (NIPS)}, pages = {3146--3154}, year = {2017}}
+@article{wilson1927probable,
+  author  = {Wilson, Edwin B.},
+  title   = {Probable inference, the law of succession, and statistical inference},
+  journal = {Journal of the American Statistical Association}, volume = {22}, number = {158}, pages = {209--212}, year = {1927}}
+@article{mcnemar1947note,
+  author  = {McNemar, Quinn},
+  title   = {Note on the sampling error of the difference between correlated proportions or percentages},
+  journal = {Psychometrika}, volume = {12}, number = {2}, pages = {153--157}, year = {1947}}
+@article{dietterich1998approximate,
+  author  = {Dietterich, Thomas G.},
+  title   = {Approximate statistical tests for comparing supervised classification learning algorithms},
+  journal = {Neural Computation}, volume = {10}, number = {7}, pages = {1895--1923}, year = {1998}}
+@article{holm1979simple,
+  author  = {Holm, Sture},
+  title   = {A simple sequentially rejective multiple test procedure},
+  journal = {Scandinavian Journal of Statistics}, volume = {6}, number = {2}, pages = {65--70}, year = {1979}}
+@article{hoerl1970ridge,
+  author  = {Hoerl, Arthur E. and Kennard, Robert W.},
+  title   = {Ridge regression: Biased estimation for nonorthogonal problems},
+  journal = {Technometrics}, volume = {12}, number = {1}, pages = {55--67}, year = {1970}}

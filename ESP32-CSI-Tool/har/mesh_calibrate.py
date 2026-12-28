@@ -32,12 +32,64 @@ import sys
 
 import numpy as np
 
-from mesh_engine import MeshEngine, N_FRAMES, STEP_S
+import mmwave
+from mesh_engine import MeshEngine, N_FRAMES, STEP_S, RADAR_PCTL, RADAR_WIN_MIN, RADAR_WIN_S, radar_score
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROFILE = HERE / "rooms" / "mesh" / "profile.json"
 MIN_THRESHOLD = 4.0      # robust sigmas; never tighter than this
 THRESHOLD_MARGIN = 2.0   # x the empty room's own 99.5th-percentile deviation
+RADAR_MIN_THRESHOLD = 6.0
+RADAR_MARGIN = 2.0       # x the empty room's own worst radar window
+RADAR_MIN_WINDOWS = 15   # 6 s windows, 3 s apart: about 50 s of empty room
+
+
+def radar_windows(rows: list) -> np.ndarray:
+    """RADAR_PCTL-th percentile gate energy per RADAR_WIN_S window (half overlap), local reports only.
+
+    Must compute exactly what MeshEngine.radar_calibrated_score does."""
+    rep = [(t, r.energy) for t, _p, line in rows if line.startswith("MMWAVE,")
+           for r in [mmwave.parse_line(line)] if r is not None and r.source is None]
+    if not rep:
+        return np.empty((0, 16))
+    t = np.array([x[0] for x in rep])
+    e = np.array([x[1] for x in rep], float)
+    out, start = [], t[0]
+    while start + RADAR_WIN_S <= t[-1]:
+        m = (t >= start) & (t < start + RADAR_WIN_S)
+        if m.sum() >= RADAR_WIN_MIN:
+            out.append(np.percentile(e[m], RADAR_PCTL, axis=0))
+        start += RADAR_WIN_S / 2
+    return np.array(out)
+
+
+def build_radar(recordings: list) -> dict | None:
+    """Empty-room radar baseline: per-gate median and robust spread of energy."""
+    w = [radar_windows(rows) for rows in recordings]
+    return radar_baseline(np.vstack([x for x in w if len(x)]) if any(len(x) for x in w) else np.empty((0, 16)))
+
+
+def radar_baseline(w: np.ndarray) -> dict | None:
+    """The baseline itself, from windows as made by ``radar_windows``."""
+    if len(w) < RADAR_MIN_WINDOWS:
+        return None
+    med = np.median(w, axis=0)
+    mad = 1.4826 * np.median(np.abs(w - med), axis=0) + 1.0
+    cal = {"median": [round(float(x), 2) for x in med], "mad": [round(float(x), 2) for x in mad],
+           "window_s": RADAR_WIN_S, "percentile": RADAR_PCTL, "windows": int(len(w))}
+    worst = max(radar_score(x, cal) for x in w)
+    cal["empty_max_score"] = round(worst, 2)
+    cal["threshold"] = round(max(RADAR_MIN_THRESHOLD, RADAR_MARGIN * worst), 2)
+    return cal
+
+
+def check_radar(cal: dict, rows: list) -> dict | None:
+    w = radar_windows(rows)
+    if cal is None or not len(w):
+        return None
+    s = np.array([radar_score(x, cal) for x in w])
+    return {"windows": int(len(s)), "false_present_pct": round(100.0 * float(np.mean(s >= cal["threshold"])), 2),
+            "max_score": round(float(s.max()), 2)}
 
 
 def read_recording(path) -> list:
@@ -163,6 +215,20 @@ def main(argv=None) -> int:
             for key, c in res.items():
                 print(f"cross-check {name}: false activity {c['false_active_pct']:.2f}% "
                       f"of {c['windows']} windows, max deviation {c['max_dev']:.1f} sigma")
+    profile["radar"] = build_radar([read_recording(r) for r in args.recording])
+    if profile["radar"]:
+        r = profile["radar"]
+        print(f"radar: {r['windows']} empty windows, worst score {r['empty_max_score']:.1f} "
+              f"-> threshold {r['threshold']:.1f}")
+        for rec in args.recording if len(args.recording) > 1 else []:
+            rest = [read_recording(x) for x in args.recording if x != rec]
+            c = check_radar(build_radar(rest), read_recording(rec))
+            if c:
+                print(f"radar cross-check {pathlib.Path(rec).name}: false presence "
+                      f"{c['false_present_pct']:.2f}% of {c['windows']} windows")
+    else:
+        print("radar: no baseline (under RADAR_MIN_WINDOWS windows of radar reports); engine falls back "
+              "to the module's own present flag", file=sys.stderr)
     if not profile["links"]:
         raise SystemExit("error: no link had 30 s of data in that recording")
     for key, cal in profile["links"].items():
@@ -171,6 +237,11 @@ def main(argv=None) -> int:
     if args.check:
         profile["null_check"] = {"recording": pathlib.Path(args.check).name,
                                  "links": check(profile, read_recording(args.check))}
+        rc = check_radar(profile.get("radar"), read_recording(args.check))
+        if rc:
+            profile["null_check"]["radar"] = rc
+            print(f"null check radar: false presence {rc['false_present_pct']:.2f}% "
+                  f"of {rc['windows']} windows (max score {rc['max_score']:.1f})")
         for key, c in profile["null_check"]["links"].items():
             print(f"null check {key}: shift {c['median_shift_sigma']:+.2f} sigma, "
                   f"false activity {c['false_active_pct']:.2f}% of {c['windows']} windows "

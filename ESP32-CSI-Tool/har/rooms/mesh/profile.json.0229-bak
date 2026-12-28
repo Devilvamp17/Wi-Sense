@@ -1,0 +1,94 @@
+{
+  "created": "2026-12-05T02:29:37",
+  "recording": "2026-12-05T02-26-07_empty.lines",
+  "feature": "effective_rank",
+  "frames": 64,
+  "rule": "link active when |rank - median| / spread >= threshold",
+  "links": {
+    "1A:D1:F9:37:63:F4|1A:B8:15:53:56:90": {
+      "median": 10.4899,
+      "spread": 1.8424,
+      "p01": 6.533,
+      "p99": 14.038,
+      "empty_max_dev": 2.4,
+      "threshold": 4.44,
+      "windows": 173,
+      "channel": 13
+    },
+    "1A:D1:F9:37:63:F4|1A:E3:34:0A:58:14": {
+      "median": 13.2125,
+      "spread": 2.5284,
+      "p01": 8.999,
+      "p99": 18.29,
+      "empty_max_dev": 2.28,
+      "threshold": 4.29,
+      "windows": 175,
+      "channel": 13
+    }
+  },
+  "radar": {
+    "median": [
+      11927.75,
+      2831.4,
+      26.0,
+      25.0,
+      25.0,
+      20.0,
+      20.0,
+      22.0,
+      21.0,
+      20.0,
+      22.0,
+      21.0,
+      22.0,
+      22.25,
+      20.0,
+      22.0
+    ],
+    "mad": [
+      443.33,
+      61.05,
+      2.19,
+      1.67,
+      2.04,
+      2.48,
+      1.0,
+      3.97,
+      2.48,
+      1.0,
+      3.97,
+      2.48,
+      3.97,
+      5.08,
+      1.89,
+      3.97
+    ],
+    "window_s": 6.0,
+    "percentile": 90,
+    "windows": 28,
+    "empty_max_score": 5.0,
+    "threshold": 10.0
+  },
+  "null_check": {
+    "recording": "2026-12-05T02-27-47_empty.lines",
+    "links": {
+      "1A:D1:F9:37:63:F4|1A:E3:34:0A:58:14": {
+        "windows": 175,
+        "median_shift_sigma": -0.26,
+        "false_active_pct": 0.0,
+        "max_dev": 2.28
+      },
+      "1A:D1:F9:37:63:F4|1A:B8:15:53:56:90": {
+        "windows": 172,
+        "median_shift_sigma": -0.23,
+        "false_active_pct": 0.0,
+        "max_dev": 3.18
+      }
+    },
+    "radar": {
+      "windows": 28,
+      "false_present_pct": 0.0,
+      "max_score": 6.0
+    }
+  }
+}

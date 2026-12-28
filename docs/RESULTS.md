@@ -203,8 +203,10 @@ Walking (~1.3 m/s) sits at our aliasing limit; running aliases outright.
 `csi_env/bin/python har/train_espfi.py --root <espfi_data>` — **19 seconds.**
 
 Dataset: `AutoSmartGroup/ESP-Fi-HAR`. Commodity ESP32, amplitude only,
-`CSIamp` (950, 52), 7 activities, 4 environments, 560 files. Official split is
-**session-disjoint** (train 3-2…3-8, test 3-1), so leakage-free by construction.
+`CSIamp` (950, 52), 7 activities, 560 files, all from scenario 3 (meeting room).
+File names are scenario-participant-activity-trial, so the official split is
+**person-disjoint** (train = participants 2-8, test = participant 1): leakage-free
+by construction, and every number is on a person the model never saw.
 
 ### 7.1 All four configurations
 
@@ -259,7 +261,7 @@ presumably inside `ESP-Fi_dataset.rar`, which is Git LFS and was not
 retrievable (git-lfs is not installed here).
 
 Consequence: **a room-disjoint evaluation cannot be run on what we have.** The
-official split is session-disjoint within one environment, so it does not
+official split is person-disjoint within one environment, so it does not
 measure cross-room transfer — the very failure mode that matters most for the
 live demo. Do not present 90.0% as evidence of cross-room generalisation.
 
@@ -288,12 +290,13 @@ calibrated. All other features are rate-free.
 
 | Result | Number | Conditions |
 |---|---|---|
-| **ESP-Fi HAR, gross motion, per-file** | **90.0%** | 4 classes, session-disjoint, baseline 25.0% |
+| **ESP-Fi HAR, gross motion, per-file** | **90.0%** | 4 classes, person-disjoint, baseline 25.0% |
 | ESP-Fi HAR, gross motion, per-window | 66.7% | same, baseline 25.0% |
-| ESP-Fi HAR, all activities, per-file | 64.3% | 7 classes, session-disjoint, baseline 14.3% |
+| ESP-Fi HAR, all activities, per-file | 64.3% | 7 classes, person-disjoint (test person P1 only), baseline 14.3% |
+| ESP-Fi HAR, all activities, leave-one-person-out | **53.9% → 74.7%** | 490 files, 7 people each held out; old pipeline vs MultiRocket, p < 0.001 |
 | ESP-Fi HAR, all activities, per-window | 41.7% | same, baseline 14.3% |
 | Leaky-vs-honest gap on null labels | **100% → 48.7%** | baseline 59.0% |
-| RF vs LSTM on ESP-Fi | **90.0% vs 65.0%** | 4 classes, session-disjoint, baseline 25.0% |
+| RF vs LSTM on ESP-Fi | **90.0% vs 65.0%** | 4 classes, person-disjoint, baseline 25.0% |
 | Pretrained transfer (SHARP) | **r = +0.98 vs noise** | model cannot distinguish CSI from noise |
 | Live capture | 22.2 Hz, 48 bins, −47.1 dBm | 20 s, 471 parsed / 4 rejected |
 
@@ -486,7 +489,8 @@ occupant. It detects motion.
   now available; nothing has been trained on it.
 - Cross-room generalisation on our own hardware (expected to be poor).
 - Cross-environment generalisation *within* ESP-Fi. The dataset covers four
-  rooms, but the official split is session-disjoint, not room-disjoint. Holding
+  rooms, but the public files hold only the meeting room and the official split
+  is person-disjoint, not room-disjoint. Holding
   out a whole environment would measure the transfer problem directly — the
   single most relevant unmeasured quantity for this project.
 - Whether the filter chain helps on ESP-Fi. `train_espfi.py --no-filter`
