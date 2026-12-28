@@ -30,6 +30,25 @@ being aimed at them. Next steps and hardware ideas: [`docs/ROADMAP.md`](docs/ROA
 
 ---
 
+## Block 1: is a person in the room? (2026-12-28)
+
+Block 1 is the first block of the base model that will recognise activities. It is a small CNN + GRU (four layers with
+weights) that answers person or no person from 30 seconds of Wi-Fi CSI between two mesh boards. The network, its
+training file and the trained weights are in
+[`ESP32-CSI-Tool/har/base_model/`](ESP32-CSI-Tool/har/base_model/README.md).
+
+```bash
+cd ESP32-CSI-Tool
+lstm_env/bin/python har/base_model/predict_block1.py har/recordings/mesh/<recording>.lines
+lstm_env/bin/python har/base_model/train_block1.py --recordings <folder> --leave-out room
+```
+
+Tested on each of three rooms with a model that never saw that room, it is right 92.5% of the time on average (empty and
+person counted equally). All recordings are of one person. It often misses someone standing 3 m away, and it can't tell
+a sleeping person from an empty room.
+
+---
+
 ## Quick start
 
 Three commands, assuming the board is flashed and plugged in.
@@ -150,6 +169,7 @@ ESP32-CSI-Tool/har/          analysis, models, live dashboards
   dashboard/rank_server.py   the live host
   rooms/room1/profile.json   the calibration -- tracked
   models/                    trained model -- tracked, carries its provenance
+  base_model/                block 1 of the activity model: network, training file, weights
 ESP32-CSI-Tool/passive/      firmware
 docs/                        all documentation
 esp-idf/                     vendored ESP-IDF v4.4.6
@@ -223,7 +243,7 @@ Two virtualenvs, because PyTorch publishes no Python 3.14 wheels.
 | venv | Python | For |
 |---|---|---|
 | `csi_env` | 3.14 | everything except the LSTM |
-| `lstm_env` | 3.12 | `train_lstm.py`, and a superset of the above |
+| `lstm_env` | 3.12 | `train_lstm.py`, `base_model/`, and a superset of the above |
 
 ```bash
 csi_env/bin/pip install -r ESP32-CSI-Tool/har/requirements.txt
